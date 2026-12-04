@@ -1,0 +1,601 @@
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const evolutions = [
+  { name: "Dark Metal", cost: 0, material: "Black steel" },
+  { name: "Chrome", cost: 5000, material: "Polished chrome" },
+  { name: "Gold", cost: 20000, material: "Brushed gold" },
+  { name: "Obsidian", cost: 75000, material: "Black obsidian" },
+  { name: "Amethyst", cost: 250000, material: "Purple crystal" },
+  { name: "Galaxy", cost: 750000, material: "Cosmic platinum" },
+  { name: "Phantom", cost: 2000000, material: "Spectral metal" },
+  { name: "Quantum", cost: 6000000, material: "Quantum alloy" },
+  { name: "Eclipse", cost: 15000000, material: "Eclipse titanium" },
+  { name: "Dark Matter", cost: 40000000, material: "Dark matter" },
+  { name: "Plasma", cost: 100000000, material: "Plasma core" },
+  { name: "Titan", cost: 250000000, material: "Titanium" },
+  { name: "Relic", cost: 600000000, material: "Ancient cosmic alloy" },
+  { name: "Celestial", cost: 1500000000, material: "Celestial metal" },
+  { name: "Moonix Prime", cost: 4000000000, material: "Prime matter" },
+];
+
+const tapCosts = [
+  0, 2500, 10000, 35000, 100000,
+  300000, 900000, 2500000, 7000000, 20000000,
+];
+
+const tapValues = [1, 2, 4, 7, 12, 20, 32, 50, 80, 125];
+
+const energyCosts = [
+  0, 5000, 18000, 60000, 180000,
+  500000, 1500000, 4000000, 12000000, 30000000,
+];
+
+type LeaderboardEntry = {
+  name: string;
+  points: number;
+  isUser?: boolean;
+};
+
+const leaderboardSeed: LeaderboardEntry[] = [
+  { name: "LUNAR WOLF", points: 8420 },
+  { name: "NOVA SEEKER", points: 6240 },
+  { name: "VOID WALKER", points: 4875 },
+  { name: "ASTRA PRIME", points: 3510 },
+  { name: "ORBITAL MIND", points: 2240 },
+  { name: "DARK COMET", points: 1180 },
+  { name: "STAR FORGER", points: 640 },
+  { name: "PHANTOM MOON", points: 230 },
+];
+
+type SaveData = {
+  points: number;
+  energy: number;
+  maxEnergy: number;
+  tapLevel: number;
+  energyLevel: number;
+  evolution: number;
+};
+
+const SAVE_KEY = "moonix-save-v2";
+
+const initialSave: SaveData = {
+  points: 0,
+  energy: 1000,
+  maxEnergy: 1000,
+  tapLevel: 1,
+  energyLevel: 1,
+  evolution: 1,
+};
+
+function loadSave(): SaveData {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return initialSave;
+
+    const parsed = JSON.parse(raw);
+
+    return {
+      points: Math.max(0, Number(parsed.points) || 0),
+      energy: Math.max(0, Number(parsed.energy) || 0),
+      maxEnergy: Math.max(1000, Number(parsed.maxEnergy) || 1000),
+      tapLevel: Math.min(10, Math.max(1, Number(parsed.tapLevel) || 1)),
+      energyLevel: Math.min(10, Math.max(1, Number(parsed.energyLevel) || 1)),
+      evolution: Math.min(15, Math.max(1, Number(parsed.evolution) || 1)),
+    };
+  } catch {
+    return initialSave;
+  }
+}
+
+const formatMP = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    notation: value >= 1000000000 ? "compact" : "standard",
+    maximumFractionDigits: 1,
+  }).format(value);
+
+function App() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+
+  const [saved] = useState<SaveData>(() => loadSave());
+
+  const [points, setPoints] = useState(saved.points);
+  const [energy, setEnergy] = useState(saved.energy);
+  const [maxEnergy, setMaxEnergy] = useState(saved.maxEnergy);
+  const [tapLevel, setTapLevel] = useState(saved.tapLevel);
+  const [energyLevel, setEnergyLevel] = useState(saved.energyLevel);
+  const [evolution, setEvolution] = useState(saved.evolution);
+
+  const [activeTab, setActiveTab] = useState("HOME");
+  const [notice, setNotice] = useState("");
+
+  const tapPower = tapValues[tapLevel - 1];
+
+  useEffect(() => {
+    const start = Date.now();
+    const duration = 3200;
+
+    const progressTimer = window.setInterval(() => {
+      const progress = Math.min(
+        100,
+        Math.round(((Date.now() - start) / duration) * 100)
+      );
+      setLoadingProgress(progress);
+    }, 40);
+
+    const finishTimer = window.setTimeout(() => {
+      setLoadingProgress(100);
+      setIsLoading(false);
+    }, duration);
+
+    return () => {
+      window.clearInterval(progressTimer);
+      window.clearTimeout(finishTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const data: SaveData = {
+      points,
+      energy,
+      maxEnergy,
+      tapLevel,
+      energyLevel,
+      evolution,
+    };
+
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  }, [points, energy, maxEnergy, tapLevel, energyLevel, evolution]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setEnergy((current) => Math.min(current + 1, maxEnergy));
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [maxEnergy]);
+
+  const tap = () => {
+    if (energy < 1) {
+      setNotice("ENERGY DEPLETED");
+      return;
+    }
+
+    setPoints((current) => current + tapPower);
+    setEnergy((current) => current - 1);
+    setNotice(`+${tapPower} MP`);
+  };
+
+  const buyTapUpgrade = () => {
+    if (tapLevel >= tapCosts.length) {
+      setNotice("TAP CORE MAX LEVEL");
+      return;
+    }
+
+    const cost = tapCosts[tapLevel];
+
+    if (points < cost) {
+      setNotice("NOT ENOUGH MP");
+      return;
+    }
+
+    setPoints((current) => current - cost);
+    setTapLevel((current) => current + 1);
+    setNotice("TAP CORE UPGRADED");
+  };
+
+  const buyEnergyUpgrade = () => {
+    if (energyLevel >= energyCosts.length) {
+      setNotice("ENERGY CORE MAX LEVEL");
+      return;
+    }
+
+    const cost = energyCosts[energyLevel];
+
+    if (points < cost) {
+      setNotice("NOT ENOUGH MP");
+      return;
+    }
+
+    setPoints((current) => current - cost);
+    setEnergyLevel((current) => current + 1);
+    setMaxEnergy((current) => current + 250);
+    setEnergy((current) => Math.min(current + 250, maxEnergy + 250));
+    setNotice("ENERGY CORE UPGRADED");
+  };
+
+  const buyEvolution = () => {
+    if (evolution >= evolutions.length) {
+      setNotice("MAXIMUM EVOLUTION REACHED");
+      return;
+    }
+
+    const next = evolutions[evolution];
+
+    if (points < next.cost) {
+      setNotice("NOT ENOUGH MP");
+      return;
+    }
+
+    setPoints((current) => current - next.cost);
+    setEvolution((current) => current + 1);
+    setNotice("COIN EVOLVED");
+  };
+
+  const nextEvolution = evolutions[evolution] ?? null;
+  const nextTapCost = tapCosts[tapLevel] ?? null;
+  const nextEnergyCost = energyCosts[energyLevel] ?? null;
+  const leaderboard = [...leaderboardSeed, {
+    name: "MOONIX EXPLORER",
+    points,
+    isUser: true,
+  }]
+    .sort((a, b) => b.points - a.points)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const userRank = leaderboard.find((entry) => entry.isUser)?.rank ?? leaderboard.length;
+
+  if (isLoading) {
+    return (
+      <main className="loading-screen">
+        <div className="loading-background" />
+        <div className="loading-vignette" />
+        <div className="loading-stars" />
+
+        <div className="loading-top">
+          <div className="loading-brand">
+            <div className="loading-brand-mark">M</div>
+            <div className="loading-brand-name">MOONIX</div>
+            <div className="loading-brand-caption">
+              THE MOON IS YOURS
+            </div>
+          </div>
+        </div>
+
+        <div className="loading-center">
+          <div className="loading-orbit loading-orbit-outer">
+            <span className="orbit-particle particle-one" />
+            <span className="orbit-particle particle-two" />
+          </div>
+
+          <div className="loading-orbit loading-orbit-middle">
+            <span className="orbit-particle particle-three" />
+          </div>
+
+          <div className="loading-core">
+            <div className="loading-core-inner">
+              <span className="loading-core-symbol">M</span>
+            </div>
+          </div>
+
+          <div className="loading-core-glow" />
+          <div className="loading-center-caption">
+            A NEW UNIVERSE AWAITS
+          </div>
+        </div>
+
+        <div className="loading-bottom">
+          <div className="loading-title">
+            ENTERING THE MOONIX UNIVERSE
+          </div>
+
+          <div className="loading-progress-row">
+            <div className="loading-progress">
+              <div
+                className="loading-progress-fill"
+                style={{ width: `${loadingProgress}%` }}
+              />
+            </div>
+            <span className="loading-percent">
+              {loadingProgress}%
+            </span>
+          </div>
+
+          <div className="loading-status">
+            <span className="loading-status-dot" />
+            INITIALIZING YOUR JOURNEY
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className={`moonix-app evolution-${evolution}`}>
+      <div className="cosmic-background" />
+      <div className="background-vignette" />
+      <div className="background-stars" />
+
+      <header className="header">
+        <div className="brand">
+          <div className="brand-logo">M</div>
+          <div>
+            <h1>MOONIX</h1>
+            <p>THE MOON IS YOURS</p>
+          </div>
+        </div>
+
+        <div className="level-badge">
+          <span>LEVEL</span>
+          <strong>{String(evolution).padStart(2, "0")}</strong>
+        </div>
+      </header>
+
+      <div className="user-panel">
+        <div className="user-avatar">M</div>
+        <div className="user-info">
+          <strong>MOONIX EXPLORER</strong>
+          <span>{evolutions[evolution - 1].name} collector</span>
+        </div>
+        <div className="online-dot" />
+      </div>
+
+      <section className="balance-panel">
+        <div>
+          <span className="section-label">TOTAL BALANCE</span>
+          <div className="balance-number">
+            {formatMP(points)} <span>MP</span>
+          </div>
+          <div className="balance-caption">MOONIX POINTS</div>
+        </div>
+        <div className="balance-symbol">M</div>
+      </section>
+
+      {activeTab === "HOME" && (
+        <>
+          <section className="home-stage tab-enter tab-panel-home">
+            <div className="stage-atmosphere" />
+            <div className="scene-caption">
+              SOMEWHERE IN THE MOONIX UNIVERSE
+            </div>
+          </section>
+
+          <section className="coin-area tab-enter tab-panel-home">
+            <div className="coin-aura" />
+            <div className="coin-fog coin-fog-back" />
+            <div className="coin-orbit orbit-one" />
+            <div className="coin-orbit orbit-two" />
+
+            <button
+              className={`coin coin-level-${evolution}`}
+              onClick={tap}
+              aria-label="Tap Moonix coin"
+            >
+              {evolution === 1 || evolution === 2 ? (
+                <img
+                  className="coin-art"
+                  src={`/images/coin-${evolution}.png`}
+                  alt={`Moonix coin evolution ${evolution}`}
+                />
+              ) : (
+                <div className="coin-edge">
+                  <div className="coin-face">
+                    <div className="coin-rim">
+                      <div className="coin-center">
+                        <span className="coin-crown">✦</span>
+                        <span className="coin-m">M</span>
+                        <span className="coin-bottom">MOONIX</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </button>
+
+            <div className="coin-fog coin-fog-front" />
+
+            <div className="tap-message">{notice || "TAP TO MINE"}</div>
+            <div className="tap-subtitle">
+              +{tapPower} MP PER TAP
+            </div>
+          </section>
+
+          <section className="energy-panel tab-enter tab-panel-home">
+            <div className="energy-top">
+              <div className="energy-title">
+                <span className="energy-icon">ϟ</span>
+                <span>ENERGY</span>
+              </div>
+              <strong>{energy} / {maxEnergy}</strong>
+            </div>
+
+            <div className="energy-track">
+              <div
+                className="energy-fill"
+                style={{ width: `${(energy / maxEnergy) * 100}%` }}
+              />
+            </div>
+
+            <div className="energy-bottom">
+              <span>ENERGY CORE LVL {energyLevel}</span>
+              <span>+1 / 5 SEC</span>
+            </div>
+          </section>
+        </>
+      )}
+
+      {activeTab === "UPGRADE" && (
+        <section className="upgrade-section tab-enter tab-panel-upgrade">
+          <div className="upgrade-heading">
+            <div>
+              <span className="section-label">DEVELOP YOUR POWER</span>
+              <h2>UPGRADE CENTER</h2>
+            </div>
+          </div>
+
+          <div className="upgrade-card">
+            <div className="upgrade-icon">M</div>
+            <div className="upgrade-info">
+              <strong>COIN EVOLUTION</strong>
+              <span>{evolutions[evolution - 1].name}</span>
+              <small>
+                {nextEvolution
+                  ? `NEXT: ${nextEvolution.name}`
+                  : "FINAL EVOLUTION"}
+              </small>
+            </div>
+            <button
+              className="buy-button"
+              disabled={!nextEvolution || points < nextEvolution.cost}
+              onClick={buyEvolution}
+            >
+              {nextEvolution ? `${formatMP(nextEvolution.cost)} MP` : "MAX"}
+            </button>
+          </div>
+
+          <div className="upgrade-card">
+            <div className="upgrade-icon">✦</div>
+            <div className="upgrade-info">
+              <strong>TAP CORE</strong>
+              <span>Level {tapLevel} · {tapPower} MP per tap</span>
+              <small>
+                {nextTapCost !== null
+                  ? `NEXT: ${tapValues[tapLevel]} MP PER TAP`
+                  : "MAXIMUM POWER"}
+              </small>
+            </div>
+            <button
+              className="buy-button"
+              disabled={nextTapCost === null || points < nextTapCost}
+              onClick={buyTapUpgrade}
+            >
+              {nextTapCost !== null ? `${formatMP(nextTapCost)} MP` : "MAX"}
+            </button>
+          </div>
+
+          <div className="upgrade-card">
+            <div className="upgrade-icon">ϟ</div>
+            <div className="upgrade-info">
+              <strong>ENERGY CORE</strong>
+              <span>Level {energyLevel} · {maxEnergy} capacity</span>
+              <small>+250 MAX ENERGY PER LEVEL</small>
+            </div>
+            <button
+              className="buy-button"
+              disabled={nextEnergyCost === null || points < nextEnergyCost}
+              onClick={buyEnergyUpgrade}
+            >
+              {nextEnergyCost !== null
+                ? `${formatMP(nextEnergyCost)} MP`
+                : "MAX"}
+            </button>
+          </div>
+
+          <div className="evolution-list">
+            <span className="section-label">EVOLUTION COLLECTION</span>
+            <h2>15 COIN FORMS</h2>
+
+            {evolutions.map((item, index) => (
+              <div
+                className={`evolution-row ${index < evolution ? "unlocked" : ""}`}
+                key={item.name}
+              >
+                <span className="evolution-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <strong>{item.name}</strong>
+                  <small>{item.material}</small>
+                </div>
+                <span className="evolution-status">
+                  {index < evolution ? "UNLOCKED" : formatMP(item.cost) + " MP"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === "EARN" && (
+        <section className="upgrade-section tab-enter tab-panel-earn">
+          <span className="section-label">GROW YOUR BALANCE</span>
+          <h2>MOONIX EARN</h2>
+
+          {[
+            ["DAILY MISSIONS", "Complete daily challenges", "MISSIONS"],
+            ["SOCIAL TASKS", "Follow our official channels", "SOCIAL"],
+            ["PARTNER OFFERS", "Campaigns from our partners", "PARTNERS"],
+            ["WATCH & EARN", "Optional rewarded advertising", "ADS"],
+            ["REFERRALS", "Invite friends to Moonix", "INVITE"],
+          ].map(([title, description, icon]) => (
+            <div className="upgrade-card earn-card" key={title}>
+              <div className="upgrade-icon">{icon === "ADS" ? "▶" : "✦"}</div>
+              <div className="upgrade-info">
+                <strong>{title}</strong>
+                <span>{description}</span>
+                <small>COMING SOON</small>
+              </div>
+              <span className="locked">SOON</span>
+            </div>
+          ))}
+
+          <p className="earn-note">
+            Partner campaigns and advertising will appear here after
+            integration and verification.
+          </p>
+        </section>
+      )}
+
+      {activeTab === "RANK" && (
+        <section className="upgrade-section rank-section tab-enter tab-panel-rank">
+          <span className="section-label">MOONIX COMMUNITY</span>
+          <h2>LEADERBOARD</h2>
+
+          <div className="rank-summary">
+            <div className="rank-summary-icon">♛</div>
+            <div>
+              <span>YOUR CURRENT RANK</span>
+              <strong>#{userRank}</strong>
+            </div>
+            <div className="rank-summary-points">
+              <span>BALANCE</span>
+              <strong>{formatMP(points)} MP</strong>
+            </div>
+          </div>
+
+          <div className="leaderboard-list">
+            {leaderboard.map((entry) => (
+              <div
+                className={`leaderboard-row ${entry.isUser ? "leaderboard-row-user" : ""}`}
+                key={entry.name}
+              >
+                <span className={`leaderboard-place place-${entry.rank}`}>
+                  {entry.rank <= 3 ? ["♛", "②", "③"][entry.rank - 1] : entry.rank}
+                </span>
+                <div className="leaderboard-player">
+                  <strong>{entry.name}</strong>
+                  <small>{entry.isUser ? "YOU · MOONIX EXPLORER" : "MOONIX EXPLORER"}</small>
+                </div>
+                <span className="leaderboard-score">{formatMP(entry.points)} MP</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="rank-note">Ranking updates automatically with your Moonix Points.</p>
+        </section>
+      )}
+
+      <nav className="bottom-nav">
+        {["HOME", "EARN", "UPGRADE", "RANK"].map((tab, index) => (
+          <button
+            key={tab}
+            className={`nav-button ${activeTab === tab ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab(tab);
+              setNotice("");
+            }}
+          >
+            <span className="nav-icon">
+              {["⌂", "↗", "◇", "♛"][index]}
+            </span>
+            <span>{tab}</span>
+          </button>
+        ))}
+      </nav>
+
+      <footer>MOONIX UNIVERSE © 2026</footer>
+    </main>
+  );
+}
+
+export default App;
