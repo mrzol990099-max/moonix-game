@@ -189,9 +189,21 @@ function App() {
         const cloudSave = rows[0];
 
         if (cloudSave) {
+          const cloudMaxEnergy = Math.max(
+            1000,
+            Number(cloudSave.max_energy) || 1000
+          );
+          const cloudEnergy = Math.max(0, Number(cloudSave.energy) || 0);
+          const lastCloudUpdate = Date.parse(cloudSave.updated_at);
+          const offlineRecovery = Number.isFinite(lastCloudUpdate)
+            ? Math.floor(Math.max(0, Date.now() - lastCloudUpdate) / 5000)
+            : 0;
+
           setPoints(Number(cloudSave.points) || 0);
           setEnergy(Math.max(0, Number(cloudSave.energy) || 0));
           setMaxEnergy(Math.max(1000, Number(cloudSave.max_energy) || 1000));
+          setEnergy(Math.min(cloudMaxEnergy, cloudEnergy + offlineRecovery));
+          setMaxEnergy(cloudMaxEnergy);
           setTapLevel(Math.min(10, Math.max(1, Number(cloudSave.tap_level) || 1)));
           setEnergyLevel(Math.min(10, Math.max(1, Number(cloudSave.energy_level) || 1)));
           setEvolution(Math.min(15, Math.max(1, Number(cloudSave.evolution) || 1)));
