@@ -1,6 +1,24 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
+declare global {
+  interface Window {
+    Telegram?: {
+      WebApp?: {
+        initDataUnsafe?: {
+          user?: {
+            id?: number;
+            username?: string;
+            first_name?: string;
+          };
+        };
+        ready: () => void;
+        expand: () => void;
+      };
+    };
+  }
+}
+
 const evolutions = [
   { name: "Dark Metal", cost: 0, material: "Black steel" },
   { name: "Chrome", cost: 5000, material: "Polished chrome" },
@@ -59,6 +77,33 @@ type SaveData = {
 
 const SAVE_KEY = "moonix-save-v2";
 const LAST_SEEN_KEY = "moonix-last-seen-v1";
+const SUPABASE_URL = "https://cfdsthurjnxzgfvrsmnb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_FkipnSZoIf11rTobH-G7ow_PLyAPV0n";
+
+type TelegramIdentity = {
+  id: string;
+  username: string;
+};
+
+function getTelegramIdentity(): TelegramIdentity {
+  const telegramUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+  if (telegramUser?.id) {
+    return {
+      id: String(telegramUser.id),
+      username: telegramUser.username
+        ? `@${telegramUser.username}`
+        : telegramUser.first_name || "MOONIX EXPLORER",
+    };
+  }
+
+  return { id: "local-player", username: "MOONIX EXPLORER" };
+}
+
+const supabaseHeaders = {
+  apikey: SUPABASE_KEY,
+  Authorization: `Bearer ${SUPABASE_KEY}`,
+  "Content-Type": "application/json",
+};
 
 const initialSave: SaveData = {
   points: 0,
@@ -123,8 +168,100 @@ function App() {
 
   const [activeTab, setActiveTab] = useState("HOME");
   const [notice, setNotice] = useState("");
+  const [remoteReady, setRemoteReady] = useState(false);
+  const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
 
   const tapPower = tapValues[tapLevel - 1];
+
+  useEffect(() => {
+    const webApp = window.Telegram?.WebApp;
+    webApp?.ready();
+    webApp?.expand();
+
+    const loadCloudSave = async () => {
+      try {
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/players?telegram_id=eq.${encodeURIComponent(player.id)}&select=*`,
+          { headers: supabaseHeaders }
+        );
+        const rows = await response.json();
+        const cloudSave = rows[0];
+
+        if (cloudSave) {
+          setPoints(Number(cloudSave.points) || 0);
+          setEnergy(Math.max(0, Number(cloudSave.energy) || 0));
+          setMaxEnergy(Math.max(1000, Number(cloudSave.max_energy) || 1000));
+          setTapLevel(Math.min(10, Math.max(1, Number(cloudSave.tap_level) || 1)));
+          setEnergyLevel(Math.min(10, Math.max(1, Number(cloudSave.energy_level) || 1)));
+          setEvolution(Math.min(15, Math.max(1, Number(cloudSave.evolution) || 1)));
+        }
+
+        setRemoteReady(true);
+      } catch {
+        setRemoteReady(true);
+      }
+    };
+
+    loadCloudSave();
+  }, [player.id]);
+
+  useEffect(() => {
+    const loadLeaderboard = async () => {
+      try {
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/players?select=telegram_id,username,points&order=points.desc&limit=50`,
+          { headers: supabaseHeaders }
+        );
+        if (!response.ok) return;
+        const rows = await response.json();
+        setRemoteLeaderboard(
+          rows.map((row: { telegram_id: string; username: string; points: number }) => ({
+            name: row.username || "MOONIX EXPLORER",
+            points: Number(row.points) || 0,
+            isUser: row.telegram_id === player.id,
+          }))
+        );
+      } catch {
+        // Keep the local fallback leaderboard when the network is unavailable.
+      }
+    };
+
+    loadLeaderboard();
+    const timer = window.setInterval(loadLeaderboard, 15000);
+    return () => window.clearInterval(timer);
+  }, [player.id]);
+
+  useEffect(() => {
+    if (!remoteReady) return;
+
+    const saveCloudPlayer = async () => {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/players`, {
+          method: "POST",
+          headers: {
+            ...supabaseHeaders,
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify({
+            telegram_id: player.id,
+            username: player.username,
+            points,
+            energy,
+            max_energy: maxEnergy,
+            tap_level: tapLevel,
+            energy_level: energyLevel,
+            evolution,
+            updated_at: new Date().toISOString(),
+          }),
+        });
+      } catch {
+        // LocalStorage remains the offline fallback.
+      }
+    };
+
+    saveCloudPlayer();
+  }, [remoteReady, player, points, energy, maxEnergy, tapLevel, energyLevel, evolution]);
 
   useEffect(() => {
     const start = Date.now();
@@ -252,11 +389,14 @@ function App() {
   const nextEvolution = evolutions[evolution] ?? null;
   const nextTapCost = tapCosts[tapLevel] ?? null;
   const nextEnergyCost = energyCosts[energyLevel] ?? null;
-  const leaderboard = [...leaderboardSeed, {
+  const leaderboardSource = remoteLeaderboard.length > 0
+    ? remoteLeaderboard
+    : [...leaderboardSeed, {
     name: "MOONIX EXPLORER",
     points,
     isUser: true,
-  }]
+  }];
+  const leaderboard = [...leaderboardSource]
     .sort((a, b) => b.points - a.points)
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
   const userRank = leaderboard.find((entry) => entry.isUser)?.rank ?? leaderboard.length;
