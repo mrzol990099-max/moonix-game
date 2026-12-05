@@ -58,6 +58,7 @@ type SaveData = {
 };
 
 const SAVE_KEY = "moonix-save-v2";
+const LAST_SEEN_KEY = "moonix-last-seen-v1";
 
 const initialSave: SaveData = {
   points: 0,
@@ -74,8 +75,7 @@ function loadSave(): SaveData {
     if (!raw) return initialSave;
 
     const parsed = JSON.parse(raw);
-
-    return {
+    const saved: SaveData = {
       points: Math.max(0, Number(parsed.points) || 0),
       energy: Math.max(0, Number(parsed.energy) || 0),
       maxEnergy: Math.max(1000, Number(parsed.maxEnergy) || 1000),
@@ -83,6 +83,20 @@ function loadSave(): SaveData {
       energyLevel: Math.min(10, Math.max(1, Number(parsed.energyLevel) || 1)),
       evolution: Math.min(15, Math.max(1, Number(parsed.evolution) || 1)),
     };
+
+    const lastSeen = Number(localStorage.getItem(LAST_SEEN_KEY));
+    if (Number.isFinite(lastSeen) && lastSeen > 0) {
+      const recoveredEnergy = Math.floor(
+        Math.max(0, Date.now() - lastSeen) / 5000
+      );
+      saved.energy = Math.min(
+        saved.maxEnergy,
+        saved.energy + recoveredEnergy
+      );
+    }
+
+    localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+    return saved;
   } catch {
     return initialSave;
   }
@@ -146,14 +160,26 @@ function App() {
     };
 
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
   }, [points, energy, maxEnergy, tapLevel, energyLevel, evolution]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setEnergy((current) => Math.min(current + 1, maxEnergy));
+      localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
     }, 5000);
 
-    return () => window.clearInterval(timer);
+    const markLastSeen = () => {
+      localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+    };
+
+    window.addEventListener("pagehide", markLastSeen);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", markLastSeen);
+      markLastSeen();
+    };
   }, [maxEnergy]);
 
   const tap = () => {
