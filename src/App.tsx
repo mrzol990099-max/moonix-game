@@ -161,6 +161,31 @@ const formatMP = (value: number) =>
     maximumFractionDigits: 1,
   }).format(value);
 
+type NavTab = "HOME" | "EARN" | "UPGRADE" | "RANK";
+
+function NavIcon({ tab }: { tab: NavTab }) {
+  if (tab === "EARN") {
+    return (
+      <svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M9 10.2h6M9.5 13.8h5M10 7.8h4M10 16.2h4" />
+        <path className="nav-svg-accent" d="M18.8 4.2v3.2M17.2 5.8h3.2" />
+      </svg>
+    );
+  }
+
+  if (tab === "UPGRADE") {
+    return (
+      <svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3.5 19.3 7.7v8.6L12 20.5l-7.3-4.2V7.7L12 3.5Z" />
+        <path className="nav-svg-accent" d="m13.3 6.9-4 6h3l-1.1 4.2 4.2-6.1h-3.1l1-4.1Z" />
+      </svg>
+    );
+  }
+
+  return <span aria-hidden="true">{tab === "HOME" ? "⌂" : "♛"}</span>;
+}
+
 function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -938,7 +963,7 @@ function App() {
       )}
 
       <nav className="bottom-nav">
-        {["HOME", "EARN", "UPGRADE", "RANK"].map((tab, index) => (
+        {["HOME", "EARN", "UPGRADE", "RANK"].map((tab) => (
           <button
             key={tab}
             className={`nav-button ${activeTab === tab ? "active" : ""}`}
@@ -948,7 +973,7 @@ function App() {
             }}
           >
             <span className="nav-icon">
-              {["⌂", "↗", "◇", "♛"][index]}
+              <NavIcon tab={tab as NavTab} />
             </span>
             <span>{tab}</span>
           </button>
