@@ -1750,6 +1750,145 @@ footer {
 }
 
 /* =========================================
+   POLISHED GLASS UI
+========================================= */
+
+.header,
+.user-panel,
+.balance-panel,
+.upgrade-section,
+.energy-panel,
+.bottom-nav {
+  filter: drop-shadow(0 16px 30px rgba(4, 2, 12, 0.12));
+}
+
+.user-panel,
+.balance-panel,
+.energy-panel,
+.earn-summary-card,
+.earn-task-card,
+.rank-summary,
+.leaderboard-list,
+.evolution-list,
+.upgrade-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.user-panel::before,
+.balance-panel::before,
+.energy-panel::before,
+.earn-summary-card::before,
+.earn-task-card::before,
+.rank-summary::before,
+.upgrade-card::before {
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(224, 195, 255, 0.42), transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.user-panel {
+  margin-top: 24px;
+  border-color: rgba(211, 188, 255, 0.16);
+  background:
+    radial-gradient(circle at 0% 50%, rgba(129, 76, 195, 0.15), transparent 42%),
+    linear-gradient(110deg, rgba(31, 20, 52, 0.62), rgba(13, 10, 25, 0.45));
+}
+
+.user-avatar {
+  background: linear-gradient(145deg, rgba(110, 70, 160, 0.55), rgba(28, 17, 43, 0.74));
+  box-shadow: inset 0 0 16px rgba(232, 210, 255, 0.09), 0 0 18px rgba(145, 78, 226, 0.15);
+}
+
+.balance-panel {
+  border-color: rgba(219, 194, 255, 0.17);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(159, 95, 238, 0.17), transparent 45%),
+    linear-gradient(135deg, rgba(55, 38, 86, 0.54), rgba(13, 10, 25, 0.42));
+  box-shadow: 0 14px 34px rgba(8, 3, 20, 0.18), inset 0 0 24px rgba(220, 187, 255, 0.035);
+}
+
+.balance-number {
+  color: #f4ebff;
+  text-shadow: 0 0 24px rgba(189, 139, 255, 0.28);
+}
+
+.energy-panel {
+  border-color: rgba(214, 187, 255, 0.15);
+  background: linear-gradient(110deg, rgba(35, 23, 56, 0.66), rgba(15, 11, 27, 0.50));
+  box-shadow: 0 12px 30px rgba(6, 3, 15, 0.16), inset 0 0 20px rgba(222, 194, 255, 0.035);
+}
+
+.upgrade-section > h2,
+.upgrade-heading h2 {
+  color: #f1e5ff;
+  text-shadow: 0 0 20px rgba(177, 115, 255, 0.18);
+}
+
+.earn-task-card,
+.upgrade-card,
+.leaderboard-row {
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.earn-task-card:hover,
+.leaderboard-row:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212, 178, 255, 0.26);
+  background: linear-gradient(110deg, rgba(48, 29, 72, 0.72), rgba(18, 12, 31, 0.56));
+  box-shadow: 0 10px 24px rgba(57, 22, 88, 0.16);
+}
+
+.earn-task-card small,
+.earn-note,
+.rank-note {
+  letter-spacing: 0.35px;
+}
+
+.bottom-nav {
+  border-color: rgba(220, 194, 255, 0.20);
+  background:
+    linear-gradient(180deg, rgba(37, 23, 59, 0.82), rgba(13, 9, 24, 0.78));
+  box-shadow: 0 14px 36px rgba(5, 2, 14, 0.35), inset 0 1px 0 rgba(235, 216, 255, 0.08);
+}
+
+.nav-button {
+  position: relative;
+  border-radius: 11px;
+  transition: color 220ms ease, transform 220ms ease, text-shadow 220ms ease, background 220ms ease;
+}
+
+.nav-button:hover {
+  color: #d9baff;
+  background: rgba(150, 91, 218, 0.10);
+}
+
+.nav-button.active {
+  background: linear-gradient(180deg, rgba(161, 96, 232, 0.20), rgba(88, 46, 130, 0.06));
+}
+
+.nav-button.active::after {
+  position: absolute;
+  bottom: -5px;
+  width: 18px;
+  height: 2px;
+  border-radius: 4px;
+  content: "";
+  background: #d7b1ff;
+  box-shadow: 0 0 10px rgba(207, 157, 255, 0.72);
+}
+
+footer {
+  opacity: 0.72;
+}
+
+/* =========================================
    SOFT INTERFACE AND COSMIC MOTION
 ========================================= */
 
