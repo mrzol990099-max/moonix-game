@@ -1329,7 +1329,28 @@ button {
 }
 
 .nav-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   font-size: 22px;
+}
+
+.nav-svg-icon {
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.35;
+  filter: drop-shadow(0 0 5px rgba(177, 117, 255, 0.18));
+}
+
+.nav-svg-accent {
+  stroke: #d9b6ff;
+  stroke-width: 1.65;
 }
 
 .nav-button.active {
