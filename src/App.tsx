@@ -898,27 +898,42 @@ function App() {
           <span className="section-label">GROW YOUR BALANCE</span>
           <h2>MOONIX EARN</h2>
 
-          {[
-            ["DAILY MISSIONS", "Complete daily challenges", "MISSIONS"],
-            ["SOCIAL TASKS", "Follow our official channels", "SOCIAL"],
-            ["PARTNER OFFERS", "Campaigns from our partners", "PARTNERS"],
-            ["WATCH & EARN", "Optional rewarded advertising", "ADS"],
-            ["REFERRALS", "Invite friends to Moonix", "INVITE"],
-          ].map(([title, description, icon]) => (
-            <div className="upgrade-card earn-card" key={title}>
-              <div className="upgrade-icon">{icon === "ADS" ? "▶" : "✦"}</div>
-              <div className="upgrade-info">
-                <strong>{title}</strong>
-                <span>{description}</span>
-                <small>COMING SOON</small>
-              </div>
-              <span className="locked">SOON</span>
+          <div className="earn-summary-card">
+            <div className="earn-summary-orbit">
+              <span className="earn-summary-core">M</span>
             </div>
-          ))}
+            <div>
+              <span className="earn-summary-label">REWARD HUB</span>
+              <strong>MORE MP. MORE MOON.</strong>
+              <p>Complete partner tasks and turn your time into Moonix Points.</p>
+            </div>
+          </div>
+
+          <div className="earn-task-list">
+            {[
+              ["WATCH & EARN", "Watch a rewarded video", "▶", "+1000 MP", "ADS READY SOON"],
+              ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+500 MP", "PARTNERS SOON"],
+              ["REFERRALS", "Invite friends to Moonix", "↗", "+250 MP", "COMING SOON"],
+            ].map(([title, description, icon, reward, status]) => (
+              <div className="earn-task-card" key={title}>
+                <div className="earn-task-icon">{icon}</div>
+                <div className="earn-task-info">
+                  <div className="earn-task-title-row">
+                    <strong>{title}</strong>
+                    <span>{reward}</span>
+                  </div>
+                  <p>{description}</p>
+                  <small>{status}</small>
+                </div>
+                <button type="button" className="earn-task-button" disabled>
+                  SOON
+                </button>
+              </div>
+            ))}
+          </div>
 
           <p className="earn-note">
-            Partner campaigns and advertising will appear here after
-            integration and verification.
+            Rewards will activate after AdsGram and partner verification are connected.
           </p>
         </section>
       )}
