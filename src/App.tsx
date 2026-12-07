@@ -49,6 +49,14 @@ const energyCosts = [
   500000, 1500000, 4000000, 12000000, 30000000,
 ];
 
+const autoClickCosts = [
+  10000, 35000, 100000, 300000, 900000,
+  2500000, 7000000, 20000000, 60000000, 150000000,
+];
+
+const autoClickValues = [0, 1, 2, 4, 7, 12, 20, 32, 50, 80, 125];
+const AUTO_CLICK_INTERVAL = 5000;
+
 type LeaderboardEntry = {
   name: string;
   points: number;
@@ -72,6 +80,7 @@ type SaveData = {
   maxEnergy: number;
   tapLevel: number;
   energyLevel: number;
+  autoClickLevel: number;
   evolution: number;
 };
 
@@ -119,6 +128,7 @@ const initialSave: SaveData = {
   maxEnergy: 1000,
   tapLevel: 1,
   energyLevel: 1,
+  autoClickLevel: 0,
   evolution: 1,
 };
 
@@ -134,6 +144,7 @@ function loadSave(): SaveData {
       maxEnergy: Math.max(1000, Number(parsed.maxEnergy) || 1000),
       tapLevel: Math.min(10, Math.max(1, Number(parsed.tapLevel) || 1)),
       energyLevel: Math.min(10, Math.max(1, Number(parsed.energyLevel) || 1)),
+      autoClickLevel: Math.min(10, Math.max(0, Number(parsed.autoClickLevel) || 0)),
       evolution: Math.min(15, Math.max(1, Number(parsed.evolution) || 1)),
     };
 
@@ -146,6 +157,7 @@ function loadSave(): SaveData {
         saved.maxEnergy,
         saved.energy + recoveredEnergy
       );
+      saved.points += recoveredEnergy * autoClickValues[saved.autoClickLevel];
     }
 
     localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
@@ -197,6 +209,7 @@ function App() {
   const [maxEnergy, setMaxEnergy] = useState(saved.maxEnergy);
   const [tapLevel, setTapLevel] = useState(saved.tapLevel);
   const [energyLevel, setEnergyLevel] = useState(saved.energyLevel);
+  const [autoClickLevel, setAutoClickLevel] = useState(saved.autoClickLevel);
   const [evolution, setEvolution] = useState(saved.evolution);
 
   const [activeTab, setActiveTab] = useState("HOME");
@@ -210,6 +223,7 @@ function App() {
   });
   const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
   const [remoteReady, setRemoteReady] = useState(false);
+  const [autoClickCloudReady, setAutoClickCloudReady] = useState(false);
   const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
   const coinAreaRef = useRef<HTMLElement | null>(null);
@@ -219,6 +233,7 @@ function App() {
   const musicTimerRef = useRef<number | null>(null);
 
   const tapPower = tapValues[tapLevel - 1];
+  const autoClickPower = autoClickValues[autoClickLevel];
 
   const ensureAudioContext = () => {
     let context = audioContextRef.current;
@@ -353,12 +368,20 @@ function App() {
 
     const loadCloudSave = async () => {
       try {
-        const response = await fetch(
-          `${SUPABASE_URL}/rest/v1/players?telegram_id=eq.${encodeURIComponent(player.id)}&select=*`,
+        const playerQuery = `${SUPABASE_URL}/rest/v1/players?telegram_id=eq.${encodeURIComponent(player.id)}`;
+        let response = await fetch(
+          `${playerQuery}&select=*,auto_click_level`,
           { headers: supabaseHeaders }
         );
+        const supportsAutoClick = response.ok;
+        if (!response.ok) {
+          response = await fetch(`${playerQuery}&select=*`, {
+            headers: supabaseHeaders,
+          });
+        }
         const rows = await response.json();
         const cloudSave = rows[0];
+        setAutoClickCloudReady(supportsAutoClick);
 
         if (cloudSave) {
           const cloudMaxEnergy = Math.max(
@@ -370,12 +393,25 @@ function App() {
           const offlineRecovery = Number.isFinite(lastCloudUpdate)
             ? Math.floor(Math.max(0, Date.now() - lastCloudUpdate) / 5000)
             : 0;
+          const storedAutoClickLevel = Object.prototype.hasOwnProperty.call(
+            cloudSave,
+            "auto_click_level"
+          )
+            ? Math.min(10, Math.max(0, Number(cloudSave.auto_click_level) || 0))
+            : autoClickLevel;
+          // Keep a locally unlocked level if the new column was just added
+          // with its default value of 0, then upload the higher value.
+          const cloudAutoClickLevel = Math.max(autoClickLevel, storedAutoClickLevel);
 
-          setPoints(Number(cloudSave.points) || 0);
+          setPoints(
+            (Number(cloudSave.points) || 0) +
+              offlineRecovery * autoClickValues[cloudAutoClickLevel]
+          );
           setEnergy(Math.min(cloudMaxEnergy, cloudEnergy + offlineRecovery));
           setMaxEnergy(cloudMaxEnergy);
           setTapLevel(Math.min(10, Math.max(1, Number(cloudSave.tap_level) || 1)));
           setEnergyLevel(Math.min(10, Math.max(1, Number(cloudSave.energy_level) || 1)));
+          setAutoClickLevel(cloudAutoClickLevel);
           setEvolution(Math.min(15, Math.max(1, Number(cloudSave.evolution) || 1)));
         }
 
@@ -387,6 +423,29 @@ function App() {
 
     loadCloudSave();
   }, [player.id]);
+
+  useEffect(() => {
+    if (autoClickLevel <= 0) return;
+
+    const timer = window.setInterval(() => {
+      const gain = autoClickValues[autoClickLevel];
+      if (!gain) return;
+
+      setPoints((current) => current + gain);
+      const bounds = coinAreaRef.current?.getBoundingClientRect();
+      if (bounds) {
+        const gainEvent: FloatingGain = {
+          id: ++floatingGainIdRef.current,
+          amount: gain,
+          x: bounds.width / 2 + (Math.random() - 0.5) * 28,
+          y: Math.max(45, bounds.height * 0.32),
+        };
+        setFloatingGains((current) => [...current, gainEvent]);
+      }
+    }, AUTO_CLICK_INTERVAL);
+
+    return () => window.clearInterval(timer);
+  }, [autoClickLevel]);
 
   useEffect(() => {
     const loadLeaderboard = async () => {
@@ -435,6 +494,7 @@ function App() {
             energy_level: energyLevel,
             evolution,
             updated_at: new Date().toISOString(),
+            ...(autoClickCloudReady ? { auto_click_level: autoClickLevel } : {}),
           }),
         });
       } catch {
@@ -443,7 +503,18 @@ function App() {
     };
 
     saveCloudPlayer();
-  }, [remoteReady, player, points, energy, maxEnergy, tapLevel, energyLevel, evolution]);
+  }, [
+    remoteReady,
+    autoClickCloudReady,
+    player,
+    points,
+    energy,
+    maxEnergy,
+    tapLevel,
+    energyLevel,
+    autoClickLevel,
+    evolution,
+  ]);
 
   useEffect(() => {
     const start = Date.now();
@@ -475,12 +546,13 @@ function App() {
       maxEnergy,
       tapLevel,
       energyLevel,
+      autoClickLevel,
       evolution,
     };
 
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
-  }, [points, energy, maxEnergy, tapLevel, energyLevel, evolution]);
+  }, [points, energy, maxEnergy, tapLevel, energyLevel, autoClickLevel, evolution]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -563,6 +635,23 @@ function App() {
     setNotice("ENERGY CORE UPGRADED");
   };
 
+  const buyAutoClickUpgrade = () => {
+    if (autoClickLevel >= autoClickValues.length - 1) {
+      setNotice("AUTO MINER MAX LEVEL");
+      return;
+    }
+
+    const cost = autoClickCosts[autoClickLevel];
+    if (points < cost) {
+      setNotice("NOT ENOUGH MP");
+      return;
+    }
+
+    setPoints((current) => current - cost);
+    setAutoClickLevel((current) => current + 1);
+    setNotice("AUTO MINER UPGRADED");
+  };
+
   const buyEvolution = () => {
     if (evolution >= evolutions.length) {
       setNotice("MAXIMUM EVOLUTION REACHED");
@@ -584,6 +673,7 @@ function App() {
   const nextEvolution = evolutions[evolution] ?? null;
   const nextTapCost = tapCosts[tapLevel] ?? null;
   const nextEnergyCost = energyCosts[energyLevel] ?? null;
+  const nextAutoClickCost = autoClickCosts[autoClickLevel] ?? null;
   const leaderboardSource = remoteLeaderboard.length > 0
     ? remoteLeaderboard
     : [...leaderboardSeed, {
@@ -774,6 +864,7 @@ function App() {
             <div className="tap-message">{notice || "TAP TO MINE"}</div>
             <div className="tap-subtitle">
               +{tapPower} MP PER TAP
+              {autoClickPower > 0 ? ` · AUTO +${autoClickPower} / 5 SEC` : ""}
             </div>
           </section>
 
@@ -850,6 +941,28 @@ function App() {
             </button>
           </div>
 
+          <div className="upgrade-card upgrade-card-featured auto-miner-card">
+            <div className="upgrade-icon">◉</div>
+            <div className="upgrade-info">
+              <strong>AUTO MINER</strong>
+              <span>Level {autoClickLevel} · +{autoClickPower} MP / 5 SEC</span>
+              <small>
+                {nextAutoClickCost !== null
+                  ? `NEXT: +${autoClickValues[autoClickLevel + 1]} MP / 5 SEC`
+                  : "MAXIMUM AUTO POWER"}
+              </small>
+            </div>
+            <button
+              className="buy-button"
+              disabled={nextAutoClickCost === null || points < nextAutoClickCost}
+              onClick={buyAutoClickUpgrade}
+            >
+              {nextAutoClickCost !== null
+                ? `${formatMP(nextAutoClickCost)} MP`
+                : "MAX"}
+            </button>
+          </div>
+
           <div className="upgrade-card">
             <div className="upgrade-icon">ϟ</div>
             <div className="upgrade-info">
@@ -911,10 +1024,11 @@ function App() {
 
           <div className="earn-task-list">
             {[
-              ["WATCH & EARN", "Watch a rewarded video", "▶", "+1000 MP", "ADS READY SOON"],
-              ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+500 MP", "PARTNERS SOON"],
-              ["REFERRALS", "Invite friends to Moonix", "↗", "+250 MP", "COMING SOON"],
-            ].map(([title, description, icon, reward, status]) => (
+              ["WATCH & EARN", "Watch a rewarded video", "▶", "+1000 MP", "ADS READY SOON", ""],
+              ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+500 MP", "PARTNERS SOON", ""],
+              ["REFERRALS", "Invite friends to Moonix", "↗", "+250 MP", "COMING SOON", ""],
+              ["BINANCE PARTNER", "Open the official referral page", "◈", "MP AFTER SETUP", "LINK ACTIVE · TRACKING PENDING", "https://www.binance.com/register?ref=440052362"],
+            ].map(([title, description, icon, reward, status, url]) => (
               <div className="earn-task-card" key={title}>
                 <div className="earn-task-icon">{icon}</div>
                 <div className="earn-task-info">
@@ -925,9 +1039,20 @@ function App() {
                   <p>{description}</p>
                   <small>{status}</small>
                 </div>
-                <button type="button" className="earn-task-button" disabled>
-                  SOON
-                </button>
+                {url ? (
+                  <a
+                    className="earn-task-button earn-task-link"
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    OPEN
+                  </a>
+                ) : (
+                  <button type="button" className="earn-task-button" disabled>
+                    SOON
+                  </button>
+                )}
               </div>
             ))}
           </div>
