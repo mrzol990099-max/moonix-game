@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import "./App.css";
 
 declare global {
@@ -77,12 +77,20 @@ type SaveData = {
 
 const SAVE_KEY = "moonix-save-v2";
 const LAST_SEEN_KEY = "moonix-last-seen-v1";
+const SOUND_PREF_KEY = "moonix-sound-enabled-v1";
 const SUPABASE_URL = "https://cfdsthurjnxzgfvrsmnb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_FkipnSZoIf11rTobH-G7ow_PLyAPV0n";
 
 type TelegramIdentity = {
   id: string;
   username: string;
+};
+
+type FloatingGain = {
+  id: number;
+  amount: number;
+  x: number;
+  y: number;
 };
 
 function getTelegramIdentity(): TelegramIdentity {
@@ -168,11 +176,150 @@ function App() {
 
   const [activeTab, setActiveTab] = useState("HOME");
   const [notice, setNotice] = useState("");
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(SOUND_PREF_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
   const [remoteReady, setRemoteReady] = useState(false);
   const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
+  const coinAreaRef = useRef<HTMLElement | null>(null);
+  const floatingGainIdRef = useRef(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+  const musicTimerRef = useRef<number | null>(null);
 
   const tapPower = tapValues[tapLevel - 1];
+
+  const ensureAudioContext = () => {
+    let context = audioContextRef.current;
+    if (!context || context.state === "closed") {
+      context = new AudioContext();
+      const master = context.createGain();
+      master.gain.value = soundEnabled ? 0.24 : 0.0001;
+      master.connect(context.destination);
+      audioContextRef.current = context;
+      masterGainRef.current = master;
+    }
+    return context;
+  };
+
+  const playAmbientStep = (context: AudioContext, step: number) => {
+    const chords = [
+      [130.81, 196, 246.94, 329.63],
+      [110, 164.81, 196, 293.66],
+      [87.31, 130.81, 174.61, 220],
+      [98, 146.83, 196, 246.94],
+    ];
+    const now = context.currentTime + 0.03;
+    const master = masterGainRef.current;
+    if (!master) return;
+
+    if (step % 4 === 0) {
+      chords[Math.floor(step / 4) % chords.length].forEach((frequency, voice) => {
+        const oscillator = context.createOscillator();
+        const volume = context.createGain();
+        oscillator.type = voice === 0 ? "triangle" : "sine";
+        oscillator.frequency.setValueAtTime(frequency, now);
+        oscillator.detune.setValueAtTime(voice === 1 ? -5 : voice === 3 ? 5 : 0, now);
+        volume.gain.setValueAtTime(0.0001, now);
+        volume.gain.exponentialRampToValueAtTime(voice === 0 ? 0.03 : 0.013, now + 0.8);
+        volume.gain.setTargetAtTime(0.0001, now + 3.4, 0.75);
+        oscillator.connect(volume);
+        volume.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 6);
+      });
+    }
+
+    if (step % 2 === 0) {
+      const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 783.99, 698.46];
+      const oscillator = context.createOscillator();
+      const volume = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(melody[step % melody.length], now);
+      volume.gain.setValueAtTime(0.0001, now);
+      volume.gain.exponentialRampToValueAtTime(0.018, now + 0.08);
+      volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+      oscillator.connect(volume);
+      volume.connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 0.8);
+    }
+  };
+
+  const startAmbientMusic = (context: AudioContext) => {
+    if (musicTimerRef.current !== null) window.clearInterval(musicTimerRef.current);
+    let step = 0;
+    playAmbientStep(context, step++);
+    musicTimerRef.current = window.setInterval(() => playAmbientStep(context, step++), 1100);
+  };
+
+  const playTapSound = () => {
+    if (!soundEnabled) return;
+    const context = ensureAudioContext();
+    if (context.state === "suspended") void context.resume().catch(() => undefined);
+    if (musicTimerRef.current === null) startAmbientMusic(context);
+    const master = masterGainRef.current;
+    if (!master) return;
+
+    const now = context.currentTime;
+    [740, 1110].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const volume = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.35, now + 0.11);
+      volume.gain.setValueAtTime(0.0001, now);
+      volume.gain.exponentialRampToValueAtTime(index === 0 ? 0.11 : 0.07, now + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      oscillator.connect(volume);
+      volume.connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 0.24);
+    });
+  };
+
+  const toggleSound = () => {
+    const nextEnabled = !soundEnabled;
+    setSoundEnabled(nextEnabled);
+    try {
+      localStorage.setItem(SOUND_PREF_KEY, String(nextEnabled));
+    } catch {
+      // Sound remains available for the current session.
+    }
+
+    if (nextEnabled) {
+      const context = ensureAudioContext();
+      const master = masterGainRef.current;
+      if (master) {
+        master.gain.cancelScheduledValues(context.currentTime);
+        master.gain.setTargetAtTime(0.24, context.currentTime, 0.12);
+      }
+      if (context.state === "suspended") void context.resume().catch(() => undefined);
+      startAmbientMusic(context);
+    } else {
+      const context = audioContextRef.current;
+      const master = masterGainRef.current;
+      if (context && master) {
+        master.gain.cancelScheduledValues(context.currentTime);
+        master.gain.setTargetAtTime(0.0001, context.currentTime, 0.06);
+      }
+      if (musicTimerRef.current !== null) {
+        window.clearInterval(musicTimerRef.current);
+        musicTimerRef.current = null;
+      }
+    }
+  };
+
+  useEffect(() => () => {
+    if (musicTimerRef.current !== null) window.clearInterval(musicTimerRef.current);
+    void audioContextRef.current?.close();
+  }, []);
 
   useEffect(() => {
     const webApp = window.Telegram?.WebApp;
@@ -200,8 +347,6 @@ function App() {
             : 0;
 
           setPoints(Number(cloudSave.points) || 0);
-          setEnergy(Math.max(0, Number(cloudSave.energy) || 0));
-          setMaxEnergy(Math.max(1000, Number(cloudSave.max_energy) || 1000));
           setEnergy(Math.min(cloudMaxEnergy, cloudEnergy + offlineRecovery));
           setMaxEnergy(cloudMaxEnergy);
           setTapLevel(Math.min(10, Math.max(1, Number(cloudSave.tap_level) || 1)));
@@ -331,12 +476,25 @@ function App() {
     };
   }, [maxEnergy]);
 
-  const tap = () => {
+  const tap = (event: MouseEvent<HTMLButtonElement>) => {
     if (energy < 1) {
       setNotice("ENERGY DEPLETED");
       return;
     }
 
+    const bounds = coinAreaRef.current?.getBoundingClientRect();
+    if (bounds) {
+      const x = event.detail === 0 ? bounds.width / 2 : event.clientX - bounds.left;
+      const y = event.detail === 0 ? 110 : event.clientY - bounds.top;
+      const gain: FloatingGain = {
+        id: ++floatingGainIdRef.current,
+        amount: tapPower,
+        x: Math.max(20, Math.min(bounds.width - 20, x + (Math.random() - 0.5) * 16)),
+        y: Math.max(20, Math.min(bounds.height - 25, y)),
+      };
+      setFloatingGains((current) => [...current, gain]);
+    }
+    playTapSound();
     setPoints((current) => current + tapPower);
     setEnergy((current) => current - 1);
     setNotice(`+${tapPower} MP`);
@@ -493,9 +651,22 @@ function App() {
           </div>
         </div>
 
-        <div className="level-badge">
-          <span>LEVEL</span>
-          <strong>{String(evolution).padStart(2, "0")}</strong>
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`sound-toggle ${soundEnabled ? "is-on" : ""}`}
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? "Отключить музыку и звук нажатия" : "Включить музыку и звук нажатия"}
+            title={soundEnabled ? "Sound on" : "Sound off"}
+          >
+            <span className="sound-toggle-icon" aria-hidden="true">{soundEnabled ? "♫" : "♪"}</span>
+            <span className="sound-toggle-label">{soundEnabled ? "SOUND ON" : "SOUND OFF"}</span>
+          </button>
+          <div className="level-badge">
+            <span>LEVEL</span>
+            <strong>{String(evolution).padStart(2, "0")}</strong>
+          </div>
         </div>
       </header>
 
@@ -528,7 +699,7 @@ function App() {
             </div>
           </section>
 
-          <section className="coin-area tab-enter tab-panel-home">
+          <section className="coin-area tab-enter tab-panel-home" ref={coinAreaRef}>
             <div className="coin-aura" />
             <div className="coin-fog coin-fog-back" />
             <div className="coin-orbit orbit-one" />
@@ -559,6 +730,19 @@ function App() {
                 </div>
               )}
             </button>
+
+            <div className="tap-feedback-layer" aria-hidden="true">
+              {floatingGains.map((gain) => (
+                <span
+                  className="floating-gain"
+                  key={gain.id}
+                  style={{ left: gain.x, top: gain.y }}
+                  onAnimationEnd={() => setFloatingGains((current) => current.filter((item) => item.id !== gain.id))}
+                >
+                  +{gain.amount} MP
+                </span>
+              ))}
+            </div>
 
             <div className="coin-fog coin-fog-front" />
 
