@@ -225,6 +225,7 @@ function App() {
   const [remoteReady, setRemoteReady] = useState(false);
   const [autoClickCloudReady, setAutoClickCloudReady] = useState(false);
   const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [referralCopied, setReferralCopied] = useState(false);
   const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
   const coinAreaRef = useRef<HTMLElement | null>(null);
   const floatingGainIdRef = useRef(0);
@@ -685,6 +686,27 @@ function App() {
     .sort((a, b) => b.points - a.points)
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
   const userRank = leaderboard.find((entry) => entry.isUser)?.rank ?? leaderboard.length;
+  const referralLink = `https://t.me/moonix_universe_bot?start=ref_${player.id}`;
+
+  const copyReferralLink = async () => {
+    try {
+      await navigator.clipboard.writeText(referralLink);
+      setReferralCopied(true);
+      setNotice("REFERRAL LINK COPIED");
+      window.setTimeout(() => setReferralCopied(false), 1800);
+    } catch {
+      setNotice("COPY THE LINK FROM REFERRALS");
+    }
+  };
+
+  const shareReferralLink = () => {
+    const shareText = "Join me in Moonix — tap, mine and evolve together.";
+    window.open(
+      `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(shareText)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
 
   if (isLoading) {
     return (
@@ -788,7 +810,7 @@ function App() {
       <div className="user-panel">
         <div className="user-avatar">M</div>
         <div className="user-info">
-          <strong>MOONIX EXPLORER</strong>
+          <strong>{player.username}</strong>
           <span>{evolutions[evolution - 1].name} collector</span>
         </div>
         <div className="online-dot" />
@@ -1019,6 +1041,26 @@ function App() {
               <span className="earn-summary-label">REWARD HUB</span>
               <strong>MORE MP. MORE MOON.</strong>
               <p>Complete partner tasks and turn your time into Moonix Points.</p>
+            </div>
+          </div>
+
+          <div className="referral-panel">
+            <div className="referral-panel-top">
+              <div>
+                <span className="earn-summary-label">INVITE & EARN</span>
+                <strong>BUILD THE MOONIX CREW</strong>
+              </div>
+              <div className="referral-reward">+250 MP</div>
+            </div>
+            <p>Invite a friend and both explorers receive a Moonix reward.</p>
+            <div className="referral-link-box">{referralLink}</div>
+            <div className="referral-actions">
+              <button type="button" className="referral-action-button" onClick={copyReferralLink}>
+                {referralCopied ? "COPIED" : "COPY LINK"}
+              </button>
+              <button type="button" className="referral-action-button referral-action-primary" onClick={shareReferralLink}>
+                INVITE FRIENDS
+              </button>
             </div>
           </div>
 
