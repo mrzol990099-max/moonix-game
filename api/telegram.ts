@@ -35,7 +35,7 @@ function escapeHtml(value: string) {
 
 function appKeyboard() {
   return new InlineKeyboard()
-    .url("🌙 Open Moonix", MOONIX_APP_URL)
+    .webApp("🌙 Open Moonix", MOONIX_APP_URL)
     .row()
     .text("🎁 Daily bonus", "daily")
     .text("👥 Referrals", "referrals")
