@@ -13,6 +13,9 @@ if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 const bot = new Bot(BOT_TOKEN);
 const DAILY_REWARD = 100;
 const REFERRAL_REWARD = 250;
+const REFERRAL_REWARD = 500;
+const REFERRAL_BONUS_3 = 1000;
+const REFERRAL_BONUS_5 = 2500;
 
 type BotUser = {
   telegram_id: number;
@@ -20,6 +23,8 @@ type BotUser = {
   first_name: string | null;
   referred_by: number | null;
   referrals_count: number;
+  referral_bonus_3_claimed: boolean;
+  referral_bonus_5_claimed: boolean;
   daily_claimed_at: string | null;
 };
 
@@ -102,6 +107,8 @@ async function registerUser(ctx: { from?: { id: number; username?: string; first
     first_name: ctx.from.first_name || null,
     referred_by: validReferrer ? referredBy : null,
     referrals_count: 0,
+    referral_bonus_3_claimed: false,
+    referral_bonus_5_claimed: false,
     daily_claimed_at: null,
   };
 
@@ -113,15 +120,28 @@ async function registerUser(ctx: { from?: { id: number; username?: string; first
   if (!created.ok) throw new Error(`bot_users write failed: ${created.status}`);
 
   if (validReferrer && referredBy) {
+    const newReferralCount = (validReferrer.referrals_count || 0) + 1;
+    const getsThreeBonus = newReferralCount >= 3 && !validReferrer.referral_bonus_3_claimed;
+    const getsFiveBonus = newReferralCount >= 5 && !validReferrer.referral_bonus_5_claimed;
+    const milestoneBonus = getsFiveBonus
+      ? REFERRAL_BONUS_5
+      : getsThreeBonus
+        ? REFERRAL_BONUS_3
+        : 0;
+
     await supabase(`bot_users?telegram_id=eq.${referredBy}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         referrals_count: (validReferrer.referrals_count || 0) + 1,
+        referrals_count: newReferralCount,
+        ...(getsThreeBonus ? { referral_bonus_3_claimed: true } : {}),
+        ...(getsFiveBonus ? { referral_bonus_5_claimed: true } : {}),
         updated_at: new Date().toISOString(),
       }),
     });
     await addPlayerPoints(referredBy, REFERRAL_REWARD);
+    await addPlayerPoints(referredBy, REFERRAL_REWARD + milestoneBonus);
     await addPlayerPoints(telegramId, REFERRAL_REWARD);
   }
 
@@ -174,6 +194,8 @@ async function referralText(telegramId: number) {
     "",
     `👥 Your referrals: <b>${user?.referrals_count || 0}</b>`,
     `🎁 Reward: <b>${REFERRAL_REWARD} MP</b> for you and your friend`,
+    `🏆 3 referrals: <b>+${REFERRAL_BONUS_3} MP</b>`,
+    `🚀 5 referrals: <b>+${REFERRAL_BONUS_5} MP</b>`,
     "",
     `<code>${link}</code>`,
   ].join("\n");
