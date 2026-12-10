@@ -1051,8 +1051,10 @@ function App() {
                 <strong>BUILD THE MOONIX CREW</strong>
               </div>
               <div className="referral-reward">+250 MP</div>
+              <div className="referral-reward">+500 MP</div>
             </div>
             <p>Invite a friend and both explorers receive a Moonix reward.</p>
+            <p>Invite a friend for +500 MP each. Reach 3 referrals for +1000 MP, then 5 for +2500 MP.</p>
             <div className="referral-link-box">{referralLink}</div>
             <div className="referral-actions">
               <button type="button" className="referral-action-button" onClick={copyReferralLink}>
