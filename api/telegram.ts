@@ -1,5 +1,9 @@
 import { Bot, InlineKeyboard, webhookCallback } from "grammy";
 
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const BOT_USERNAME = process.env.BOT_USERNAME || "moonix_game_bot";
 const MOONIX_APP_URL = process.env.MOONIX_APP_URL || "https://your-moonix-app.vercel.app";
@@ -12,7 +16,6 @@ if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 
 const bot = new Bot(BOT_TOKEN);
 const DAILY_REWARD = 100;
-const REFERRAL_REWARD = 250;
 const REFERRAL_REWARD = 500;
 const REFERRAL_BONUS_3 = 1000;
 const REFERRAL_BONUS_5 = 2500;
@@ -133,14 +136,12 @@ async function registerUser(ctx: { from?: { id: number; username?: string; first
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
-        referrals_count: (validReferrer.referrals_count || 0) + 1,
         referrals_count: newReferralCount,
         ...(getsThreeBonus ? { referral_bonus_3_claimed: true } : {}),
         ...(getsFiveBonus ? { referral_bonus_5_claimed: true } : {}),
         updated_at: new Date().toISOString(),
       }),
     });
-    await addPlayerPoints(referredBy, REFERRAL_REWARD);
     await addPlayerPoints(referredBy, REFERRAL_REWARD + milestoneBonus);
     await addPlayerPoints(telegramId, REFERRAL_REWARD);
   }
