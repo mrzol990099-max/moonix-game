@@ -1851,6 +1851,121 @@ footer {
   letter-spacing: 0.35px;
 }
 
+.referral-panel {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 16px;
+  padding: 15px;
+  border: 1px solid rgba(219, 178, 255, 0.24);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(178, 95, 255, 0.22), transparent 45%),
+    linear-gradient(120deg, rgba(52, 29, 78, 0.76), rgba(17, 11, 29, 0.64));
+  box-shadow: 0 14px 30px rgba(35, 11, 61, 0.18), inset 0 0 24px rgba(215, 174, 255, 0.045);
+}
+
+.referral-panel::before {
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(240, 216, 255, 0.72), transparent);
+}
+
+.referral-panel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.referral-panel-top strong {
+  display: block;
+  margin-top: 5px;
+  color: #f1e4ff;
+  font-size: 13px;
+  letter-spacing: 0.8px;
+}
+
+.referral-reward {
+  flex-shrink: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(225, 187, 255, 0.38);
+  border-radius: 9px;
+  background: rgba(117, 57, 166, 0.34);
+  color: #e4c4ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.referral-panel p {
+  margin: 8px 0 12px;
+  color: #b9a4cc;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.referral-link-box {
+  overflow: hidden;
+  padding: 10px;
+  border: 1px solid rgba(211, 180, 244, 0.14);
+  border-radius: 9px;
+  background: rgba(9, 6, 17, 0.38);
+  color: #c7a7e7;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.referral-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.referral-action-button {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  padding: 10px 8px;
+  border: 1px solid rgba(198, 157, 239, 0.35);
+  border-radius: 9px;
+  background: rgba(41, 22, 60, 0.72);
+  color: #d8b9f5;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+}
+
+.tab-panel-earn .referral-panel {
+  margin-top: 2px;
+}
+
+.tab-panel-earn .referral-link-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.2;
+}
+
+.referral-action-button:hover,
+.referral-action-button:focus-visible {
+  border-color: rgba(232, 201, 255, 0.72);
+  background: rgba(100, 49, 140, 0.72);
+}
+
+.referral-action-button:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.referral-action-primary {
+  border-color: rgba(221, 174, 255, 0.62);
+  background: linear-gradient(120deg, rgba(127, 64, 178, 0.76), rgba(77, 38, 111, 0.76));
+  color: #f0dcff;
+}
+
 .bottom-nav {
   border-color: rgba(220, 194, 255, 0.20);
   background:
