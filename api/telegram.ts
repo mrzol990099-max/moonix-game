@@ -79,7 +79,24 @@ async function addPlayerPoints(telegramId: number, amount: number) {
   );
   if (!read.ok) return false;
   const rows = await read.json() as Array<{ points: number }>;
-  if (!rows[0]) return false;
+  if (!rows[0]) {
+    const created = await supabase("players", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({
+        telegram_id: String(telegramId),
+        username: "MOONIX EXPLORER",
+        points: amount,
+        energy: 1000,
+        max_energy: 1000,
+        tap_level: 1,
+        energy_level: 1,
+        evolution: 1,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    return created.ok;
+  }
 
   const currentPoints = Number(rows[0].points) || 0;
   const update = await supabase(`players?telegram_id=eq.${telegramId}`, {
@@ -90,19 +107,55 @@ async function addPlayerPoints(telegramId: number, amount: number) {
   return update.ok;
 }
 
+async function applyReferralReward(telegramId: number, referredBy: number, referrer: BotUser) {
+  const newReferralCount = (referrer.referrals_count || 0) + 1;
+  const getsThreeBonus = newReferralCount >= 3 && !referrer.referral_bonus_3_claimed;
+  const getsFiveBonus = newReferralCount >= 5 && !referrer.referral_bonus_5_claimed;
+  const milestoneBonus = getsFiveBonus
+    ? REFERRAL_BONUS_5
+    : getsThreeBonus
+      ? REFERRAL_BONUS_3
+      : 0;
+
+  const updated = await supabase(`bot_users?telegram_id=eq.${referredBy}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      referrals_count: newReferralCount,
+      ...(getsThreeBonus ? { referral_bonus_3_claimed: true } : {}),
+      ...(getsFiveBonus ? { referral_bonus_5_claimed: true } : {}),
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!updated.ok) return false;
+
+  const referrerRewarded = await addPlayerPoints(referredBy, REFERRAL_REWARD + milestoneBonus);
+  const invitedRewarded = await addPlayerPoints(telegramId, REFERRAL_REWARD);
+  return referrerRewarded && invitedRewarded;
+}
+
 async function registerUser(ctx: { from?: { id: number; username?: string; first_name?: string }; match?: string }) {
   if (!ctx.from) return null;
 
   const telegramId = ctx.from.id;
-  const existing = await getBotUser(telegramId);
-  if (existing) return existing;
-
   const payload = ctx.match?.trim() || "";
   const referralMatch = payload.match(/^ref_(\d+)$/);
   const referredBy = referralMatch ? Number(referralMatch[1]) : null;
   const validReferrer = referredBy && referredBy !== telegramId
     ? await getBotUser(referredBy)
     : null;
+  const existing = await getBotUser(telegramId);
+  if (existing) {
+    if (!existing.referred_by && validReferrer && referredBy) {
+      await supabase(`bot_users?telegram_id=eq.${telegramId}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ referred_by: referredBy, updated_at: new Date().toISOString() }),
+      });
+      await applyReferralReward(telegramId, referredBy, validReferrer);
+    }
+    return existing;
+  }
 
   const user: BotUser = {
     telegram_id: telegramId,
@@ -122,29 +175,7 @@ async function registerUser(ctx: { from?: { id: number; username?: string; first
   });
   if (!created.ok) throw new Error(`bot_users write failed: ${created.status}`);
 
-  if (validReferrer && referredBy) {
-    const newReferralCount = (validReferrer.referrals_count || 0) + 1;
-    const getsThreeBonus = newReferralCount >= 3 && !validReferrer.referral_bonus_3_claimed;
-    const getsFiveBonus = newReferralCount >= 5 && !validReferrer.referral_bonus_5_claimed;
-    const milestoneBonus = getsFiveBonus
-      ? REFERRAL_BONUS_5
-      : getsThreeBonus
-        ? REFERRAL_BONUS_3
-        : 0;
-
-    await supabase(`bot_users?telegram_id=eq.${referredBy}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        referrals_count: newReferralCount,
-        ...(getsThreeBonus ? { referral_bonus_3_claimed: true } : {}),
-        ...(getsFiveBonus ? { referral_bonus_5_claimed: true } : {}),
-        updated_at: new Date().toISOString(),
-      }),
-    });
-    await addPlayerPoints(referredBy, REFERRAL_REWARD + milestoneBonus);
-    await addPlayerPoints(telegramId, REFERRAL_REWARD);
-  }
+  if (validReferrer && referredBy) await applyReferralReward(telegramId, referredBy, validReferrer);
 
   return user;
 }
