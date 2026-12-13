@@ -370,17 +370,17 @@
    }, []);
  
    useEffect(() => {
-     const script = document.createElement("script");
-     script.src = "https://w.tads.me/widget.js";
-     script.async = true;
-     script.dataset.app = "app_sM9eIe4O41EFuSmM";
-     document.head.appendChild(script);
- 
+     let cancelled = false;
      let attempts = 0;
+ 
      const timer = window.setInterval(() => {
        if (!window.tads?.ads) {
          attempts += 1;
-         if (attempts > 40) window.clearInterval(timer);
+         if (attempts >= 40) {
+           window.clearInterval(timer);
+           const hint = document.querySelector(".tads-earn-widget__hint");
+           if (hint) hint.textContent = "No offer available right now.";
+         }
          return;
        }
  
@@ -392,15 +392,23 @@
            const hint = document.querySelector(".tads-earn-widget__hint");
            if (hint) hint.textContent = "No offer available right now.";
          },
-       }).then((controller) => controller.loadAd().then(() => controller.showAd())).catch(() => {
+       }).then((controller) => {
+         if (cancelled) return;
+         return Promise.race([
+           controller.loadAd(),
+           new Promise<void>((_, reject) => window.setTimeout(() => reject(new Error("TADS timeout")), 8000)),
+         ]).then(() => {
+           if (!cancelled) controller.showAd();
+         });
+       }).catch(() => {
          const hint = document.querySelector(".tads-earn-widget__hint");
          if (hint) hint.textContent = "No offer available right now.";
        });
      }, 250);
  
      return () => {
+       cancelled = true;
        window.clearInterval(timer);
-       script.remove();
      };
    }, []);
  
