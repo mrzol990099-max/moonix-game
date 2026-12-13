@@ -7,7 +7,7 @@
      interface Window {
        tads?: {
          ads?: {
-           init: (options: { placement: number; type: "STATIC"; onAdsNotFound?: () => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
+           init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd?: () => Promise<void>; showAd: () => void }>;
          };
        };
        Telegram?: {
@@ -239,6 +239,8 @@
      const audioContextRef = useRef<AudioContext | null>(null);
      const masterGainRef = useRef<GainNode | null>(null);
      const musicTimerRef = useRef<number | null>(null);
+   const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
+   const [rewardedReady, setRewardedReady] = useState(false);
    
      const tapPower = tapValues[tapLevel - 1];
      const autoClickPower = autoClickValues[autoClickLevel];
@@ -400,11 +402,7 @@
              controller.loadAd(),
              new Promise<void>((_, reject) => window.setTimeout(() => reject(new Error("TADS timeout")), 8000)),
            ]).then(() => {
-             if (!cancelled) {
-             const hint = document.querySelector(".tads-earn-widget__hint");
-             if (hint) hint.remove();
-             controller.showAd();
-           }
+             if (!cancelled) controller.showAd();
            });
          }).catch(() => {
            const hint = document.querySelector(".tads-earn-widget__hint");
@@ -419,6 +417,53 @@
      }, [activeTab]);
   
       useEffect(() => {
+       if (activeTab !== "EARN") return;
+ 
+       let cancelled = false;
+       let attempts = 0;
+ 
+       const timer = window.setInterval(() => {
+         if (!window.tads?.ads) {
+           attempts += 1;
+           if (attempts >= 40) window.clearInterval(timer);
+           return;
+         }
+ 
+         window.clearInterval(timer);
+         window.tads.ads.init({
+           placement: 13864,
+           type: "FULLSCREEN_REWARDED",
+           onShowReward: () => {
+             if (!cancelled) {
+               setPoints((current) => current + 1000);
+               setNotice("+1000 MP REWARD RECEIVED");
+             }
+           },
+           onAdsNotFound: () => setRewardedReady(false),
+         }).then((controller) => {
+           if (cancelled) return;
+           rewardedControllerRef.current = controller;
+           setRewardedReady(true);
+         }).catch(() => setRewardedReady(false));
+       }, 250);
+ 
+       return () => {
+         window.clearInterval(timer);
+         rewardedControllerRef.current = null;
+         setRewardedReady(false);
+       };
+     }, [activeTab]);
+ 
+     const watchRewardedAd = () => {
+       if (!rewardedControllerRef.current) {
+         setNotice("AD NOT READY YET");
+         return;
+       }
+ 
+       rewardedControllerRef.current.showAd();
+     };
+ 
+     useEffect(() => {
        const webApp = window.Telegram?.WebApp;
        webApp?.ready();
        webApp?.expand();
@@ -1145,7 +1190,16 @@
                      <p>{description}</p>
                      <small>{status}</small>
                    </div>
-                   {url ? (
+                   {title === "WATCH & EARN" ? (
+                     <button
+                       type="button"
+                       className="earn-task-button earn-task-link"
+                       onClick={watchRewardedAd}
+                       disabled={!rewardedReady}
+                     >
+                       {rewardedReady ? "WATCH" : "LOADING"}
+                     </button>
+                   ) : url ? (
                      <a
                        className="earn-task-button earn-task-link"
                        href={url}
