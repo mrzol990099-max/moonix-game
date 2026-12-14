@@ -1,5 +1,6 @@
           import { useEffect, useRef, useState, type MouseEvent } from "react";
           import "./App.css";
+ import PremiumShop from "./PremiumShop";
           
           const TADS_WIDGET_ID = 13863;
           const TADS_REWARDED_WIDGET_ID = 13864;
@@ -1060,6 +1061,7 @@
                       <div>
                         <span className="section-label">{tr("DEVELOP YOUR POWER", "РАЗВИВАЙ МОЩЬ")}</span>
                         <h2>{tr("UPGRADE CENTER", "ЦЕНТР УЛУЧШЕНИЙ")}</h2>
+                   <PremiumShop />
                       </div>
                     </div>
           
@@ -1215,7 +1217,8 @@
                       {[
                         ["WATCH & EARN", "Watch a rewarded video", "▶", "+0.250 MOON", "5 REWARDS / HOUR", ""],
                         ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+0.500 MOON", "PARTNERS SOON", ""],
-                             ["BINANCE PARTNER", "Open the official referral page", "◈", "MP AFTER SETUP", "LINK ACTIVE · TRACKING PENDING", "https://www.binance.com/register?ref=440052362"],
+                        ["REFERRALS", "Invite friends to Moonix", "↗", "+0.250 MOON", "COMING SOON", ""],
+                        ["BINANCE PARTNER", "Open the official referral page", "◈", "MP AFTER SETUP", "LINK ACTIVE · TRACKING PENDING", "https://www.binance.com/register?ref=440052362"],
                       ].map(([title, description, icon, reward, status, url]) => (
                         <div className="earn-task-card" key={title}>
                           <div className="earn-task-icon">{icon}</div>
