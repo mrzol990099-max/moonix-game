@@ -1,304 +1,202 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./premium-shop.css";
 
-type TelegramInvoiceStatus =
-  | "paid"
-  | "cancelled"
-  | "failed"
-  | "pending";
-
-type ProductId =
-  | "crown_1"
-  | "crown_2"
-  | "crown_3"
-  | "ad_pass"
-  | "energy_boost";
-
-type Product = {
-  id: ProductId;
-  title: string;
-  description: string;
-  stars: number;
-  badge?: string;
-  featured?: boolean;
+type ProductId = "crown_1" | "crown_2" | "crown_3" | "ad_pass" | "energy_boost";
+type InvoiceStatus = "paid" | "cancelled" | "failed" | "pending";
+type Product = { id: ProductId; title: string; description: string; stars: number; badge?: string };
+type Entitlements = {
+  crown_level?: number;
+  crown_expires_at?: string | null;
+  ad_pass_expires_at?: string | null;
+  energy_boost_expires_at?: string | null;
 };
 
-declare global {
-  interface Window {
-    Telegram?: {
-      WebApp?: {
-        initDataUnsafe?: {
-          user?: {
-            id?: number;
-            username?: string;
-            first_name?: string;
-          };
-        };
-        openInvoice?: (
-          url: string,
-          callback?: (status: TelegramInvoiceStatus) => void
-        ) => void;
-      };
-    };
-  }
-}
-
-const PRODUCTS: Product[] = [
-  {
-    id: "crown_1",
-    title: "MOONIX CROWN I",
-    description: "+10% Auto Miner for 7 days",
-    stars: 49,
-  },
-  {
-    id: "crown_2",
-    title: "MOONIX CROWN II",
-    description: "+25% Auto Miner for 30 days",
-    stars: 149,
-    badge: "POPULAR",
-    featured: true,
-  },
-  {
-    id: "crown_3",
-    title: "MOONIX CROWN III",
-    description: "+50% Auto Miner for 30 days",
-    stars: 399,
-    badge: "ELITE",
-  },
-  {
-    id: "ad_pass",
-    title: "MOONIX AD PASS",
-    description: "No rewarded ads for 30 days",
-    stars: 99,
-  },
-  {
-    id: "energy_boost",
-    title: "MOONIX ENERGY BOOST",
-    description: "+25% maximum energy for 7 days",
-    stars: 39,
-  },
+const products: Product[] = [
+  { id: "crown_1", title: "MOONIX CROWN I", description: "+10% Auto Miner for 7 days", stars: 49 },
+  { id: "crown_2", title: "MOONIX CROWN II", description: "+25% Auto Miner for 30 days", stars: 149, badge: "POPULAR" },
+  { id: "crown_3", title: "MOONIX CROWN III", description: "+50% Auto Miner for 30 days", stars: 399, badge: "ELITE" },
+  { id: "ad_pass", title: "MOONIX AD PASS", description: "No rewarded ads for 30 days", stars: 99 },
+  { id: "energy_boost", title: "MOONIX ENERGY BOOST", description: "+25% maximum energy for 7 days", stars: 39 },
 ];
 
-type PremiumShopProps = {
-  onClose?: () => void;
-};
+function isActive(value?: string | null): boolean {
+  return Boolean(value && Date.parse(value) > Date.now());
+}
 
-export default function PremiumShop({
-  onClose,
-}: PremiumShopProps) {
-  const [loadingProduct, setLoadingProduct] =
-    useState<ProductId | null>(null);
+export default function PremiumShop() {
+  const [loading, setLoading] = useState<ProductId | null>(null);
+  const [notice, setNotice] = useState("");
+  const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
+  const initData = window.Telegram?.WebApp?.initData;
 
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] =
-    useState<"success" | "error" | "info">("info");
+  const loadEntitlements = useCallback(async (session: string) => {
+    const response = await fetch("/api/entitlements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: session }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json() as Entitlements;
+    setEntitlements(data);
+    return data;
+  }, []);
 
-  const showMessage = (
-    text: string,
-    type: "success" | "error" | "info"
+  useEffect(() => {
+    if (initData) void loadEntitlements(initData);
+  }, [initData, loadEntitlements]);
+
+  const waitForActivation = async (
+    session: string,
+    productId: ProductId,
+    previous: Entitlements | null
   ) => {
-    setMessage(text);
-    setMessageType(type);
+    const expiryKey = productId.startsWith("crown_")
+      ? "crown_expires_at"
+      : productId === "ad_pass"
+        ? "ad_pass_expires_at"
+        : "energy_boost_expires_at";
+
+    const previousExpiry = previous?.[expiryKey] ?? null;
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      const data = await loadEntitlements(session);
+      const currentExpiry = data?.[expiryKey] ?? null;
+
+      if (isActive(currentExpiry) && currentExpiry !== previousExpiry) {
+        return true;
+      }
+    }
+
+    return false;
   };
 
-  const buyProduct = async (product: Product) => {
-    if (loadingProduct) return;
+  const buy = async (product: Product) => {
+    if (loading) return;
 
-    const telegram = window.Telegram?.WebApp;
-    const telegramId = telegram?.initDataUnsafe?.user?.id;
+    const webApp = window.Telegram?.WebApp;
+    const session = webApp?.initData;
 
-    if (!telegramId) {
-      showMessage(
-        "OPEN MOONIX INSIDE TELEGRAM TO MAKE A PURCHASE",
-        "error"
-      );
+    if (!session || !webApp?.openInvoice) {
+      setNotice("OPEN MOONIX INSIDE TELEGRAM TO PURCHASE WITH STARS.");
       return;
     }
 
-    if (!telegram?.openInvoice) {
-      showMessage(
-        "TELEGRAM PAYMENTS ARE NOT AVAILABLE",
-        "error"
-      );
-      return;
-    }
-
-    setLoadingProduct(product.id);
-    setMessage("");
+    setLoading(product.id);
+    setNotice("");
 
     try {
+      const previousEntitlements =
+        entitlements ?? await loadEntitlements(session);
+
       const response = await fetch("/api/stars", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           product: product.id,
-          telegramId: String(telegramId),
+          initData: session,
         }),
       });
 
-      const data = (await response.json()) as {
+      const data = await response.json() as {
         invoiceUrl?: string;
         error?: string;
       };
 
       if (!response.ok || !data.invoiceUrl) {
-        throw new Error(
-          data.error || "FAILED TO CREATE PAYMENT"
-        );
+        throw new Error(data.error || "COULD NOT CREATE PAYMENT INVOICE");
       }
 
-      telegram.openInvoice(
-        data.invoiceUrl,
-        (status: TelegramInvoiceStatus) => {
-          setLoadingProduct(null);
+      webApp.openInvoice(data.invoiceUrl, (status: InvoiceStatus) => {
+        setLoading(null);
 
-          switch (status) {
-            case "paid":
-              showMessage(
-                "PAYMENT SUCCESSFUL! YOUR PURCHASE IS BEING VERIFIED.",
-                "success"
-              );
-              break;
+        if (status === "paid") {
+          setNotice("PAYMENT RECEIVED. VERIFYING YOUR PREMIUM BENEFIT...");
 
-            case "cancelled":
-              showMessage(
-                "PAYMENT CANCELLED",
-                "info"
-              );
-              break;
-
-            case "failed":
-              showMessage(
-                "PAYMENT FAILED. PLEASE TRY AGAIN.",
-                "error"
-              );
-              break;
-
-            case "pending":
-              showMessage(
-                "PAYMENT IS PENDING",
-                "info"
-              );
-              break;
-
-            default:
-              showMessage(
-                "PAYMENT STATUS UNKNOWN",
-                "info"
-              );
-          }
+          void waitForActivation(
+            session,
+            product.id,
+            previousEntitlements
+          ).then((activated) => {
+            setNotice(
+              activated
+                ? "PURCHASE ACTIVATED. YOUR PREMIUM BENEFIT IS SAVED."
+                : "PAYMENT RECEIVED. ACTIVATION IS STILL PROCESSING; REOPEN THE SHOP IN A MOMENT."
+            );
+          });
+        } else if (status === "cancelled") {
+          setNotice("PAYMENT CANCELLED.");
+        } else if (status === "failed") {
+          setNotice("PAYMENT FAILED. PLEASE TRY AGAIN.");
+        } else {
+          setNotice("PAYMENT IS PENDING.");
         }
-      );
+      });
     } catch (error) {
-      console.error("MOONIX payment error:", error);
-
-      setLoadingProduct(null);
-
-      showMessage(
-        error instanceof Error
-          ? error.message
-          : "SOMETHING WENT WRONG",
-        "error"
+      setLoading(null);
+      setNotice(
+        error instanceof Error ? error.message : "PAYMENT UNAVAILABLE"
       );
     }
   };
 
   return (
-    <div className="premium-shop-overlay">
-      <section className="premium-shop">
-        <header className="premium-shop-header">
-          <div>
-            <span className="premium-shop-eyebrow">
-              MOONIX UNIVERSE
-            </span>
+    <section className="premium-shop">
+      <div className="premium-shop__heading">
+        <span className="section-label">MOONIX PREMIUM</span>
+        <h2>STARS SHOP</h2>
+        <p>
+          Exclusive boosts and premium access. Secure payments with Telegram Stars.
+        </p>
+      </div>
 
-            <h2>PREMIUM SHOP</h2>
+      <div className="premium-shop__grid">
+        {products.map((item) => (
+          <article className="premium-product" key={item.id}>
+            <div className="premium-product__icon">♛</div>
 
-            <p>
-              Unlock exclusive advantages
-            </p>
-          </div>
+            <div className="premium-product__body">
+              <strong>
+                {item.title}
+                {item.badge ? ` · ${item.badge}` : ""}
+              </strong>
+              <span>{item.description}</span>
+            </div>
 
-          {onClose && (
             <button
               type="button"
-              className="premium-shop-close"
-              onClick={onClose}
-              aria-label="Close shop"
+              onClick={() => buy(item)}
+              disabled={loading !== null}
             >
-              ×
+              {loading === item.id ? "..." : `${item.stars} ⭐`}
             </button>
-          )}
-        </header>
+          </article>
+        ))}
+      </div>
 
-        <div className="premium-shop-stars">
-          <span className="premium-shop-stars-icon">
-            ★
-          </span>
-          <span>PAY WITH TELEGRAM STARS</span>
+      {notice && (
+        <p className="premium-shop__notice" role="status">
+          {notice}
+        </p>
+      )}
+
+      {entitlements && (
+        <div className="premium-shop__notice">
+          {isActive(entitlements.crown_expires_at)
+            ? `CROWN ${entitlements.crown_level ?? 0} ACTIVE`
+            : ""}
+          {isActive(entitlements.ad_pass_expires_at)
+            ? " · AD PASS ACTIVE"
+            : ""}
+          {isActive(entitlements.energy_boost_expires_at)
+            ? " · ENERGY BOOST ACTIVE"
+            : ""}
         </div>
+      )}
 
-        <div className="premium-shop-products">
-          {PRODUCTS.map((product) => (
-            <article
-              key={product.id}
-              className={[
-                "premium-product",
-                product.featured
-                  ? "premium-product-featured"
-                  : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <div className="premium-product-info">
-                <div className="premium-product-title-row">
-                  <h3>{product.title}</h3>
-
-                  {product.badge && (
-                    <span className="premium-product-badge">
-                      {product.badge}
-                    </span>
-                  )}
-                </div>
-
-                <p>{product.description}</p>
-              </div>
-
-              <button
-                type="button"
-                className="premium-product-buy"
-                onClick={() => buyProduct(product)}
-                disabled={loadingProduct !== null}
-              >
-                {loadingProduct === product.id ? (
-                  <span>LOADING...</span>
-                ) : (
-                  <>
-                    <span>★</span>
-                    <strong>{product.stars}</strong>
-                  </>
-                )}
-              </button>
-            </article>
-          ))}
-        </div>
-
-        {message && (
-          <div
-            className={`premium-shop-message premium-shop-message-${messageType}`}
-            role="status"
-          >
-            {message}
-          </div>
-        )}
-
-        <footer className="premium-shop-footer">
-          SECURE PAYMENTS POWERED BY TELEGRAM
-        </footer>
-      </section>
-    </div>
+      <button type="button" className="ton-placeholder" disabled>
+        ◈ TON WALLET — SOON
+      </button>
+    </section>
   );
 }
