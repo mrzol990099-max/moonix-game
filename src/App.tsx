@@ -5,6 +5,7 @@ declare global {
   interface Window {
     Telegram?: {
       WebApp?: {
+        initData?: string;
         initDataUnsafe?: {
           user?: {
             id?: number;
@@ -106,6 +107,19 @@ type FloatingGain = {
   amount: number;
   x: number;
   y: number;
+};
+
+type GameAction = "sync" | "tap" | "tap_upgrade" | "energy_upgrade" | "auto_miner_upgrade" | "evolution";
+
+type GameActionState = {
+  applied: boolean;
+  points: number;
+  energy: number;
+  max_energy: number;
+  tap_level: number;
+  energy_level: number;
+  auto_click_level: number;
+  evolution: number;
 };
 
 function getTelegramIdentity(): TelegramIdentity {
@@ -228,8 +242,6 @@ function App() {
     }
   });
   const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
-  const [remoteReady, setRemoteReady] = useState(false);
-  const [autoClickCloudReady, setAutoClickCloudReady] = useState(false);
   const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [referralCopied, setReferralCopied] = useState(false);
   const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
@@ -238,6 +250,62 @@ function App() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const musicTimerRef = useRef<number | null>(null);
+  const gameQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const lastTapRequestAtRef = useRef(0);
+  const hasTelegramSession = Boolean(window.Telegram?.WebApp?.initData);
+
+  const applyGameState = (state: GameActionState) => {
+    setPoints(Number(state.points) || 0);
+    setEnergy(Math.max(0, Number(state.energy) || 0));
+    setMaxEnergy(Math.max(1000, Number(state.max_energy) || 1000));
+    setTapLevel(Math.min(10, Math.max(1, Number(state.tap_level) || 1)));
+    setEnergyLevel(Math.min(10, Math.max(1, Number(state.energy_level) || 1)));
+    setAutoClickLevel(Math.min(10, Math.max(0, Number(state.auto_click_level) || 0)));
+    setEvolution(Math.min(15, Math.max(1, Number(state.evolution) || 1)));
+  };
+
+  const runGameAction = (action: GameAction): Promise<GameActionState | null> => {
+    const initData = window.Telegram?.WebApp?.initData || "";
+    if (!initData) {
+      setNotice("OPEN MOONIX INSIDE TELEGRAM");
+      return Promise.resolve(null);
+    }
+
+    const execute = async (): Promise<GameActionState | null> => {
+      if (action === "tap") {
+        const wait = Math.max(0, 110 - (Date.now() - lastTapRequestAtRef.current));
+        if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
+        lastTapRequestAtRef.current = Date.now();
+      }
+
+      const response = await fetch("/api/game-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          initData,
+          action,
+          operationId: crypto.randomUUID(),
+        }),
+      });
+
+      const payload = await response.json() as {
+        ok?: boolean;
+        state?: GameActionState;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.state) {
+        throw new Error(payload.error || "Game action failed");
+      }
+
+      applyGameState(payload.state);
+      return payload.state;
+    };
+
+    const queued = gameQueueRef.current.then(execute, execute);
+    gameQueueRef.current = queued.then(() => undefined, () => undefined);
+    return queued;
+  };
 
   const tapPower = tapValues[tapLevel - 1];
   const autoClickPower = autoClickValues[autoClickLevel];
@@ -373,86 +441,46 @@ function App() {
     webApp?.ready();
     webApp?.expand();
 
-    const loadCloudSave = async () => {
+    if (!webApp?.initData) {
+      setNotice("OPEN MOONIX INSIDE TELEGRAM");
+      return;
+    }
+
+    let cancelled = false;
+    const loadAuthoritativeState = async () => {
       try {
-        const playerQuery = `${SUPABASE_URL}/rest/v1/players?telegram_id=eq.${encodeURIComponent(player.id)}`;
-        let response = await fetch(
-          `${playerQuery}&select=*,auto_click_level`,
-          { headers: supabaseHeaders }
-        );
-        const supportsAutoClick = response.ok;
-        if (!response.ok) {
-          response = await fetch(`${playerQuery}&select=*`, {
-            headers: supabaseHeaders,
-          });
-        }
-        const rows = await response.json();
-        const cloudSave = rows[0];
-        setAutoClickCloudReady(supportsAutoClick);
-
-        if (cloudSave) {
-          const cloudMaxEnergy = Math.max(
-            1000,
-            Number(cloudSave.max_energy) || 1000
-          );
-          const cloudEnergy = Math.max(0, Number(cloudSave.energy) || 0);
-          const lastCloudUpdate = Date.parse(cloudSave.updated_at);
-          const offlineRecovery = Number.isFinite(lastCloudUpdate)
-            ? Math.floor(Math.max(0, Date.now() - lastCloudUpdate) / 5000)
-            : 0;
-          const storedAutoClickLevel = Object.prototype.hasOwnProperty.call(
-            cloudSave,
-            "auto_click_level"
-          )
-            ? Math.min(10, Math.max(0, Number(cloudSave.auto_click_level) || 0))
-            : autoClickLevel;
-          // Keep a locally unlocked level if the new column was just added
-          // with its default value of 0, then upload the higher value.
-          const cloudAutoClickLevel = Math.max(autoClickLevel, storedAutoClickLevel);
-
-          setPoints(
-            (Number(cloudSave.points) || 0) +
-              offlineRecovery * autoClickValues[cloudAutoClickLevel]
-          );
-          setEnergy(Math.min(cloudMaxEnergy, cloudEnergy + offlineRecovery));
-          setMaxEnergy(cloudMaxEnergy);
-          setTapLevel(Math.min(10, Math.max(1, Number(cloudSave.tap_level) || 1)));
-          setEnergyLevel(Math.min(10, Math.max(1, Number(cloudSave.energy_level) || 1)));
-          setAutoClickLevel(cloudAutoClickLevel);
-          setEvolution(Math.min(15, Math.max(1, Number(cloudSave.evolution) || 1)));
-        }
-
-        setRemoteReady(true);
-      } catch {
-        setRemoteReady(true);
+        const state = await runGameAction("sync");
+        if (!cancelled && state) setNotice("");
+      } catch (error) {
+        console.error("MOONIX initial sync failed:", error);
+        if (!cancelled) setNotice("CONNECTION ERROR · RETRYING");
       }
     };
 
-    loadCloudSave();
+    void loadAuthoritativeState();
+    return () => { cancelled = true; };
   }, [player.id]);
 
   useEffect(() => {
-    if (autoClickLevel <= 0) return;
+    if (hasTelegramSession || autoClickLevel <= 0) return;
 
     const timer = window.setInterval(() => {
       const gain = autoClickValues[autoClickLevel];
-      if (!gain) return;
-
-      setPoints((current) => current + gain);
-      const bounds = coinAreaRef.current?.getBoundingClientRect();
-      if (bounds) {
-        const gainEvent: FloatingGain = {
-          id: ++floatingGainIdRef.current,
-          amount: gain,
-          x: bounds.width / 2 + (Math.random() - 0.5) * 28,
-          y: Math.max(45, bounds.height * 0.32),
-        };
-        setFloatingGains((current) => [...current, gainEvent]);
-      }
+      if (gain) setPoints((current) => current + gain);
     }, AUTO_CLICK_INTERVAL);
 
     return () => window.clearInterval(timer);
-  }, [autoClickLevel]);
+  }, [autoClickLevel, hasTelegramSession]);
+
+  useEffect(() => {
+    if (!hasTelegramSession) return;
+    const timer = window.setInterval(() => {
+      void runGameAction("sync").catch((error) => {
+        console.error("MOONIX passive sync failed:", error);
+      });
+    }, AUTO_CLICK_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [hasTelegramSession]);
 
   useEffect(() => {
     const loadLeaderboard = async () => {
@@ -479,49 +507,6 @@ function App() {
     const timer = window.setInterval(loadLeaderboard, 15000);
     return () => window.clearInterval(timer);
   }, [player.id]);
-
-  useEffect(() => {
-    if (!remoteReady) return;
-
-    const saveCloudPlayer = async () => {
-      try {
-        await fetch(`${SUPABASE_URL}/rest/v1/players`, {
-          method: "POST",
-          headers: {
-            ...supabaseHeaders,
-            Prefer: "resolution=merge-duplicates,return=minimal",
-          },
-          body: JSON.stringify({
-            telegram_id: player.id,
-            username: player.username,
-            points,
-            energy,
-            max_energy: maxEnergy,
-            tap_level: tapLevel,
-            energy_level: energyLevel,
-            evolution,
-            updated_at: new Date().toISOString(),
-            ...(autoClickCloudReady ? { auto_click_level: autoClickLevel } : {}),
-          }),
-        });
-      } catch {
-        // LocalStorage remains the offline fallback.
-      }
-    };
-
-    saveCloudPlayer();
-  }, [
-    remoteReady,
-    autoClickCloudReady,
-    player,
-    points,
-    energy,
-    maxEnergy,
-    tapLevel,
-    energyLevel,
-    autoClickLevel,
-    evolution,
-  ]);
 
   useEffect(() => {
     const start = Date.now();
@@ -562,6 +547,8 @@ function App() {
   }, [points, energy, maxEnergy, tapLevel, energyLevel, autoClickLevel, evolution]);
 
   useEffect(() => {
+    if (hasTelegramSession) return;
+
     const timer = window.setInterval(() => {
       setEnergy((current) => Math.min(current + 1, maxEnergy));
       localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
@@ -572,13 +559,12 @@ function App() {
     };
 
     window.addEventListener("pagehide", markLastSeen);
-
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("pagehide", markLastSeen);
       markLastSeen();
     };
-  }, [maxEnergy]);
+  }, [maxEnergy, hasTelegramSession]);
 
   const tap = (event: MouseEvent<HTMLButtonElement>) => {
     if (energy < 1) {
@@ -587,21 +573,44 @@ function App() {
     }
 
     const bounds = coinAreaRef.current?.getBoundingClientRect();
-    if (bounds) {
-      const x = event.detail === 0 ? bounds.width / 2 : event.clientX - bounds.left;
-      const y = event.detail === 0 ? 110 : event.clientY - bounds.top;
-      const gain: FloatingGain = {
-        id: ++floatingGainIdRef.current,
-        amount: tapPower,
-        x: Math.max(20, Math.min(bounds.width - 20, x + (Math.random() - 0.5) * 16)),
-        y: Math.max(20, Math.min(bounds.height - 25, y)),
-      };
-      setFloatingGains((current) => [...current, gain]);
+    const x = bounds ? (event.detail === 0 ? bounds.width / 2 : event.clientX - bounds.left) : 0;
+    const y = bounds ? (event.detail === 0 ? 110 : event.clientY - bounds.top) : 0;
+
+    if (!hasTelegramSession) {
+      if (bounds) {
+        const gain: FloatingGain = {
+          id: ++floatingGainIdRef.current,
+          amount: tapPower,
+          x: Math.max(20, Math.min(bounds.width - 20, x + (Math.random() - 0.5) * 16)),
+          y: Math.max(20, Math.min(bounds.height - 25, y)),
+        };
+        setFloatingGains((current) => [...current, gain]);
+      }
+      setPoints((current) => current + tapPower);
+      setEnergy((current) => current - 1);
+      setNotice(`+${tapPower} MP`);
+      playTapSound();
+      return;
     }
-    playTapSound();
-    setPoints((current) => current + tapPower);
-    setEnergy((current) => current - 1);
-    setNotice(`+${tapPower} MP`);
+
+    void runGameAction("tap").then((state) => {
+      if (!state) return;
+      if (bounds) {
+        const gain: FloatingGain = {
+          id: ++floatingGainIdRef.current,
+          amount: tapPower,
+          x: Math.max(20, Math.min(bounds.width - 20, x + (Math.random() - 0.5) * 16)),
+          y: Math.max(20, Math.min(bounds.height - 25, y)),
+        };
+        setFloatingGains((current) => [...current, gain]);
+      }
+      playTapSound();
+      setNotice(`+${tapPower} MP`);
+    }).catch((error) => {
+      setNotice(error instanceof Error && error.message.includes("Insufficient")
+        ? "ENERGY DEPLETED"
+        : "TAP FAILED · TRY AGAIN");
+    });
   };
 
   const buyTapUpgrade = () => {
@@ -609,17 +618,20 @@ function App() {
       setNotice("TAP CORE MAX LEVEL");
       return;
     }
-
     const cost = tapCosts[tapLevel];
-
     if (points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
-
-    setPoints((current) => current - cost);
-    setTapLevel((current) => current + 1);
-    setNotice("TAP CORE UPGRADED");
+    if (!hasTelegramSession) {
+      setPoints((current) => current - cost);
+      setTapLevel((current) => current + 1);
+      setNotice("TAP CORE UPGRADED");
+      return;
+    }
+    void runGameAction("tap_upgrade")
+      .then((state) => { if (state) setNotice("TAP CORE UPGRADED"); })
+      .catch(() => setNotice("UPGRADE FAILED · TRY AGAIN"));
   };
 
   const buyEnergyUpgrade = () => {
@@ -627,19 +639,22 @@ function App() {
       setNotice("ENERGY CORE MAX LEVEL");
       return;
     }
-
     const cost = energyCosts[energyLevel];
-
     if (points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
-
-    setPoints((current) => current - cost);
-    setEnergyLevel((current) => current + 1);
-    setMaxEnergy((current) => current + 250);
-    setEnergy((current) => Math.min(current + 250, maxEnergy + 250));
-    setNotice("ENERGY CORE UPGRADED");
+    if (!hasTelegramSession) {
+      setPoints((current) => current - cost);
+      setEnergyLevel((current) => current + 1);
+      setMaxEnergy((current) => current + 250);
+      setEnergy((current) => Math.min(current + 250, maxEnergy + 250));
+      setNotice("ENERGY CORE UPGRADED");
+      return;
+    }
+    void runGameAction("energy_upgrade")
+      .then((state) => { if (state) setNotice("ENERGY CORE UPGRADED"); })
+      .catch(() => setNotice("UPGRADE FAILED · TRY AGAIN"));
   };
 
   const buyAutoClickUpgrade = () => {
@@ -647,16 +662,20 @@ function App() {
       setNotice("AUTO MINER MAX LEVEL");
       return;
     }
-
     const cost = autoClickCosts[autoClickLevel];
     if (points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
-
-    setPoints((current) => current - cost);
-    setAutoClickLevel((current) => current + 1);
-    setNotice("AUTO MINER UPGRADED");
+    if (!hasTelegramSession) {
+      setPoints((current) => current - cost);
+      setAutoClickLevel((current) => current + 1);
+      setNotice("AUTO MINER UPGRADED");
+      return;
+    }
+    void runGameAction("auto_miner_upgrade")
+      .then((state) => { if (state) setNotice("AUTO MINER UPGRADED"); })
+      .catch(() => setNotice("UPGRADE FAILED · TRY AGAIN"));
   };
 
   const buyEvolution = () => {
@@ -664,17 +683,20 @@ function App() {
       setNotice("MAXIMUM EVOLUTION REACHED");
       return;
     }
-
     const next = evolutions[evolution];
-
     if (points < next.cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
-
-    setPoints((current) => current - next.cost);
-    setEvolution((current) => current + 1);
-    setNotice("COIN EVOLVED");
+    if (!hasTelegramSession) {
+      setPoints((current) => current - next.cost);
+      setEvolution((current) => current + 1);
+      setNotice("COIN EVOLVED");
+      return;
+    }
+    void runGameAction("evolution")
+      .then((state) => { if (state) setNotice("COIN EVOLVED"); })
+      .catch(() => setNotice("EVOLUTION FAILED · TRY AGAIN"));
   };
 
   const nextEvolution = evolutions[evolution] ?? null;
