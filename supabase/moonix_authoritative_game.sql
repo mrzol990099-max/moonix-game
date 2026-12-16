@@ -1,0 +1,120 @@
+-- MOONIX authoritative game actions.
+-- Run this migration in Supabase SQL Editor before deploying the matching API.
+-- It never accepts a balance delta or price from the client.
+
+create or replace function public.process_moonix_game_action(
+  p_telegram_id text,
+  p_action text,
+  p_operation_id text
+) returns table (
+  applied boolean,
+  points bigint,
+  energy integer,
+  max_energy integer,
+  tap_level integer,
+  energy_level integer,
+  auto_click_level integer,
+  evolution integer
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_player public.players%rowtype;
+  v_existing public.moonix_game_point_transactions%rowtype;
+  v_delta bigint := 0;
+  v_reason text;
+  v_cost bigint := 0;
+  v_new_level integer;
+  v_tap_costs bigint[] := array[0,2500,10000,35000,100000,300000,900000,2500000,7000000,20000000];
+  v_tap_values bigint[] := array[1,2,4,7,12,20,32,50,80,125];
+  v_energy_costs bigint[] := array[0,5000,18000,60000,180000,500000,1500000,4000000,12000000,30000000];
+  v_auto_costs bigint[] := array[10000,35000,100000,300000,900000,2500000,7000000,20000000,60000000,150000000];
+  v_evolution_costs bigint[] := array[0,5000,20000,75000,250000,750000,2000000,6000000,15000000,40000000,100000000,250000000,600000000,1500000000,4000000000];
+begin
+  if p_telegram_id is null or p_telegram_id !~ '^[0-9]{1,20}$' then
+    raise exception 'Invalid Telegram user id';
+  end if;
+  if p_operation_id is null or p_operation_id !~ '^[a-zA-Z0-9_-]{8,100}$' then
+    raise exception 'Invalid operation id';
+  end if;
+  if p_action not in ('tap','tap_upgrade','energy_upgrade','auto_miner_upgrade','evolution') then
+    raise exception 'Unsupported game action';
+  end if;
+
+  select * into v_player
+    from public.players
+   where telegram_id = p_telegram_id
+   for update;
+
+  if not found then
+    raise exception 'Player does not exist; open the game and retry';
+  end if;
+
+  select * into v_existing
+    from public.moonix_game_point_transactions
+   where telegram_id = p_telegram_id and operation_id = p_operation_id;
+
+  if found then
+    return query select false, v_player.points, v_player.energy, v_player.max_energy,
+      v_player.tap_level, v_player.energy_level, v_player.auto_click_level, v_player.evolution;
+    return;
+  end if;
+
+  case p_action
+    when 'tap' then
+      if v_player.energy < 1 then raise exception 'Insufficient energy'; end if;
+      v_delta := v_tap_values[v_player.tap_level];
+      v_reason := 'tap';
+      update public.players
+         set points = points + v_delta, energy = energy - 1, updated_at = now()
+       where telegram_id = p_telegram_id
+       returning * into v_player;
+
+    when 'tap_upgrade' then
+      if v_player.tap_level >= array_length(v_tap_costs,1) then raise exception 'Tap level is max'; end if;
+      v_cost := v_tap_costs[v_player.tap_level + 1];
+      if v_player.points < v_cost then raise exception 'Insufficient points'; end if;
+      v_delta := -v_cost; v_reason := 'tap_upgrade';
+      update public.players set points = points - v_cost, tap_level = tap_level + 1, updated_at = now()
+       where telegram_id = p_telegram_id returning * into v_player;
+
+    when 'energy_upgrade' then
+      if v_player.energy_level >= array_length(v_energy_costs,1) then raise exception 'Energy level is max'; end if;
+      v_cost := v_energy_costs[v_player.energy_level + 1];
+      if v_player.points < v_cost then raise exception 'Insufficient points'; end if;
+      v_delta := -v_cost; v_reason := 'energy_upgrade';
+      update public.players set points = points - v_cost, energy_level = energy_level + 1,
+        max_energy = max_energy + 250, energy = least(energy + 250, max_energy + 250), updated_at = now()
+       where telegram_id = p_telegram_id returning * into v_player;
+
+    when 'auto_miner_upgrade' then
+      if v_player.auto_click_level >= array_length(v_auto_costs,1) then raise exception 'Auto Miner level is max'; end if;
+      v_cost := v_auto_costs[v_player.auto_click_level + 1];
+      if v_player.points < v_cost then raise exception 'Insufficient points'; end if;
+      v_delta := -v_cost; v_reason := 'auto_miner_upgrade';
+      update public.players set points = points - v_cost, auto_click_level = auto_click_level + 1, updated_at = now()
+       where telegram_id = p_telegram_id returning * into v_player;
+
+    when 'evolution' then
+      if v_player.evolution >= array_length(v_evolution_costs,1) then raise exception 'Evolution is max'; end if;
+      v_cost := v_evolution_costs[v_player.evolution + 1];
+      if v_player.points < v_cost then raise exception 'Insufficient points'; end if;
+      v_delta := -v_cost; v_reason := 'evolution';
+      update public.players set points = points - v_cost, evolution = evolution + 1, updated_at = now()
+       where telegram_id = p_telegram_id returning * into v_player;
+  end case;
+
+  insert into public.moonix_game_point_transactions (telegram_id, delta, reason, operation_id)
+  values (p_telegram_id, v_delta, v_reason, p_operation_id);
+
+  return query select true, v_player.points, v_player.energy, v_player.max_energy,
+    v_player.tap_level, v_player.energy_level, v_player.auto_click_level, v_player.evolution;
+end;
+$$;
+
+revoke all on function public.process_moonix_game_action(text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.process_moonix_game_action(text, text, text)
+  to service_role;
