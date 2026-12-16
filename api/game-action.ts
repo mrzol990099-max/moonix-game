@@ -11,6 +11,7 @@ type VercelResponse = {
 };
 
 const allowedActions = new Set([
+  "sync",
   "tap",
   "tap_upgrade",
   "energy_upgrade",
@@ -39,14 +40,15 @@ export default async function handler(
     body = (typeof request.body === "string"
       ? JSON.parse(request.body)
       : request.body) as Record<string, unknown>;
+    if (!body || typeof body !== "object") throw new Error("Invalid body");
   } catch {
     response.status(400).json({ error: "Invalid JSON" });
     return;
   }
 
-  const initData = typeof body?.initData === "string" ? body.initData : "";
-  const action = typeof body?.action === "string" ? body.action : "";
-  const operationId = typeof body?.operationId === "string" ? body.operationId : "";
+  const initData = typeof body.initData === "string" ? body.initData : "";
+  const action = typeof body.action === "string" ? body.action : "";
+  const operationId = typeof body.operationId === "string" ? body.operationId : "";
 
   const telegramUser = validateTelegramInitData(initData, botToken);
   if (!telegramUser) {
@@ -62,7 +64,45 @@ export default async function handler(
     return;
   }
 
+  const telegramId = String(telegramUser.id);
+
   try {
+    // Create a missing player with safe defaults. Ignore duplicates so an
+    // existing balance and progression can never be overwritten here.
+    const bootstrap = await fetch(
+      `${supabase.url}/rest/v1/players?on_conflict=telegram_id`,
+      {
+        method: "POST",
+        headers: {
+          apikey: supabase.serviceKey,
+          Authorization: `Bearer ${supabase.serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "resolution=ignore-duplicates,return=minimal",
+        },
+        body: JSON.stringify({
+          telegram_id: telegramId,
+          username: telegramUser.username
+            ? `@${telegramUser.username}`
+            : telegramUser.first_name || "MOONIX EXPLORER",
+          points: 0,
+          energy: 1000,
+          max_energy: 1000,
+          tap_level: 1,
+          energy_level: 1,
+          evolution: 1,
+          auto_click_level: 0,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+
+    if (!bootstrap.ok) {
+      const detail = await bootstrap.text();
+      console.error("MOONIX player bootstrap failed:", detail);
+      response.status(502).json({ error: "Could not initialize player" });
+      return;
+    }
+
     const result = await fetch(
       `${supabase.url}/rest/v1/rpc/process_moonix_game_action`,
       {
@@ -73,7 +113,7 @@ export default async function handler(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          p_telegram_id: String(telegramUser.id),
+          p_telegram_id: telegramId,
           p_action: action,
           p_operation_id: operationId,
         }),
