@@ -143,7 +143,7 @@ export function verifyInvoicePayload(
   const [, product, telegramId, expiresRaw, signature] = parts;
 
   if (
-    !Object.hasOwn(PRODUCTS, product) ||
+    !Object.prototype.hasOwnProperty.call(PRODUCTS, product) ||
     !/^\d{1,20}$/.test(telegramId)
   ) {
     return null;
