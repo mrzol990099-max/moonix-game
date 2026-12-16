@@ -46,6 +46,7 @@ declare
   v_reason text;
   v_cost bigint := 0;
   v_new_level integer;
+  v_last_tap_at timestamptz;
   v_tap_costs bigint[] := array[0,2500,10000,35000,100000,300000,900000,2500000,7000000,20000000];
   v_tap_values bigint[] := array[1,2,4,7,12,20,32,50,80,125];
   v_energy_costs bigint[] := array[0,5000,18000,60000,180000,500000,1500000,4000000,12000000,30000000];
@@ -83,6 +84,14 @@ begin
 
   case p_action
     when 'tap' then
+      -- Limit tap requests to at most 10 per second per player.
+      select max(created_at) into v_last_tap_at
+        from public.moonix_game_point_transactions
+       where telegram_id = p_telegram_id and reason = 'tap';
+      if v_last_tap_at is not null
+         and v_last_tap_at > now() - interval '100 milliseconds' then
+        raise exception 'Tap rate limit exceeded';
+      end if;
       if v_player.energy < 1 then raise exception 'Insufficient energy'; end if;
       v_delta := v_tap_values[v_player.tap_level];
       v_reason := 'tap';
