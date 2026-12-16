@@ -17,6 +17,12 @@ create index if not exists moonix_game_point_transactions_created_at_idx
 
 alter table public.moonix_game_point_transactions enable row level security;
 
+-- Server-owned clocks for passive energy recovery and Auto Miner.
+-- Existing players start accruing from this migration onward.
+alter table public.players
+  add column if not exists last_energy_at timestamptz not null default now(),
+  add column if not exists last_auto_miner_at timestamptz not null default now();
+
 -- MOONIX authoritative game actions.
 -- Run this migration in Supabase SQL Editor before deploying the matching API.
 -- It never accepts a balance delta or price from the client.
@@ -47,6 +53,10 @@ declare
   v_cost bigint := 0;
   v_new_level integer;
   v_last_tap_at timestamptz;
+  v_energy_ticks integer := 0;
+  v_miner_ticks integer := 0;
+  v_miner_gain bigint := 0;
+  v_now timestamptz := now();
   v_tap_costs bigint[] := array[0,2500,10000,35000,100000,300000,900000,2500000,7000000,20000000];
   v_tap_values bigint[] := array[1,2,4,7,12,20,32,50,80,125];
   v_energy_costs bigint[] := array[0,5000,18000,60000,180000,500000,1500000,4000000,12000000,30000000];
@@ -59,7 +69,7 @@ begin
   if p_operation_id is null or p_operation_id !~ '^[a-zA-Z0-9_-]{8,100}$' then
     raise exception 'Invalid operation id';
   end if;
-  if p_action not in ('tap','tap_upgrade','energy_upgrade','auto_miner_upgrade','evolution') then
+  if p_action not in ('sync','tap','tap_upgrade','energy_upgrade','auto_miner_upgrade','evolution') then
     raise exception 'Unsupported game action';
   end if;
 
@@ -83,6 +93,49 @@ begin
   end if;
 
   case p_action
+    when 'sync' then
+      -- Recover energy and Auto Miner income on the server. Offline miner
+      -- accrual is capped at 24 hours; fractional 5-second time is retained.
+      v_energy_ticks := least(
+        greatest(floor(extract(epoch from (v_now - v_player.last_energy_at)) / 5), 0)::integer,
+        greatest(v_player.max_energy - v_player.energy, 0)
+      );
+
+      v_miner_ticks := least(
+        greatest(floor(extract(epoch from (v_now - v_player.last_auto_miner_at)) / 5), 0)::integer,
+        17280
+      );
+      v_miner_gain := v_miner_ticks * (
+        case
+          when v_player.auto_click_level between 0 and 10 then
+            (array[0,1,2,4,7,12,20,32,50,80,125]::bigint[])[v_player.auto_click_level + 1]
+          else 0
+        end
+      );
+
+      update public.players
+         set energy = least(max_energy, energy + v_energy_ticks),
+             last_energy_at = case
+               when energy + v_energy_ticks >= max_energy then v_now
+               else last_energy_at + make_interval(secs => v_energy_ticks * 5)
+             end,
+             points = points + v_miner_gain,
+             last_auto_miner_at = case
+               when v_now - last_auto_miner_at > interval '24 hours' then v_now
+               else last_auto_miner_at + make_interval(secs => v_miner_ticks * 5)
+             end,
+             updated_at = v_now
+       where telegram_id = p_telegram_id
+       returning * into v_player;
+
+      if v_miner_gain > 0 then
+        v_delta := v_miner_gain;
+        v_reason := 'auto_miner';
+        insert into public.moonix_game_point_transactions
+          (telegram_id, delta, reason, operation_id)
+        values (p_telegram_id, v_delta, v_reason, p_operation_id);
+      end if;
+
     when 'tap' then
       -- Limit tap requests to at most 10 per second per player.
       select max(created_at) into v_last_tap_at
