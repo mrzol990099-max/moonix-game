@@ -4,7 +4,7 @@ import {
   PRODUCTS,
   validateTelegramInitData,
   type ProductId,
-} from "./_shared";
+} from "./_shared.js";
 
 export default async function handler(
   request: Request
