@@ -1,7 +1,7 @@
 import {
   getSupabaseConfig,
   validateTelegramInitData,
-} from "./_shared";
+} from "./_shared.js";
 
 export default async function handler(
   request: Request
