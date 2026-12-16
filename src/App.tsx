@@ -567,7 +567,7 @@ function App() {
   }, [maxEnergy, hasTelegramSession]);
 
   const tap = (event: MouseEvent<HTMLButtonElement>) => {
-    if (energy < 1) {
+    if (!hasTelegramSession && energy < 1) {
       setNotice("ENERGY DEPLETED");
       return;
     }
@@ -605,7 +605,8 @@ function App() {
         setFloatingGains((current) => [...current, gain]);
       }
       playTapSound();
-      setNotice(`+${tapPower} MP`);
+      const awarded = tapValues[state.tap_level - 1] ?? tapPower;
+      setNotice(`+${awarded} MP`);
     }).catch((error) => {
       setNotice(error instanceof Error && error.message.includes("Insufficient")
         ? "ENERGY DEPLETED"
@@ -619,7 +620,7 @@ function App() {
       return;
     }
     const cost = tapCosts[tapLevel];
-    if (points < cost) {
+    if (!hasTelegramSession && points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
@@ -640,7 +641,7 @@ function App() {
       return;
     }
     const cost = energyCosts[energyLevel];
-    if (points < cost) {
+    if (!hasTelegramSession && points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
@@ -663,7 +664,7 @@ function App() {
       return;
     }
     const cost = autoClickCosts[autoClickLevel];
-    if (points < cost) {
+    if (!hasTelegramSession && points < cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
