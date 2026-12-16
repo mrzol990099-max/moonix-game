@@ -42,7 +42,7 @@ export default async function handler(
 
   if (
     !body.product ||
-    !Object.hasOwn(PRODUCTS, body.product) ||
+    !Object.prototype.hasOwnProperty.call(PRODUCTS, body.product) ||
     typeof body.initData !== "string"
   ) {
     return Response.json(
