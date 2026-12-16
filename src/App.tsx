@@ -876,7 +876,7 @@ function App() {
               onClick={tap}
               aria-label="Tap Moonix coin"
             >
-              {evolution === 1 || evolution === 2 ? (
+              {evolution >= 1 && evolution <= 12 ? (
                 <img
                   className="coin-art"
                   src={`/images/coin-${evolution}.png`}
