@@ -1,3 +1,22 @@
+-- Ensure the idempotency ledger exists even if the optional bot-rewards
+-- migration has not been applied yet.
+create table if not exists public.moonix_game_point_transactions (
+  id bigint generated always as identity primary key,
+  telegram_id text not null references public.players (telegram_id) on delete cascade,
+  delta bigint not null check (delta <> 0),
+  reason text not null check (reason in (
+    'tap','auto_miner','tap_upgrade','energy_upgrade','auto_miner_upgrade','evolution'
+  )),
+  operation_id text not null,
+  created_at timestamptz not null default now(),
+  constraint moonix_game_point_transactions_idempotency unique (telegram_id, operation_id)
+);
+
+create index if not exists moonix_game_point_transactions_created_at_idx
+  on public.moonix_game_point_transactions (created_at desc);
+
+alter table public.moonix_game_point_transactions enable row level security;
+
 -- MOONIX authoritative game actions.
 -- Run this migration in Supabase SQL Editor before deploying the matching API.
 -- It never accepts a balance delta or price from the client.
