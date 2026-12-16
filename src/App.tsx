@@ -685,7 +685,7 @@ function App() {
       return;
     }
     const next = evolutions[evolution];
-    if (points < next.cost) {
+    if (!hasTelegramSession && points < next.cost) {
       setNotice("NOT ENOUGH MP");
       return;
     }
