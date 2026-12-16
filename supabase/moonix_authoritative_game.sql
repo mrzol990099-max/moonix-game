@@ -187,8 +187,10 @@ begin
        where telegram_id = p_telegram_id returning * into v_player;
   end case;
 
-  insert into public.moonix_game_point_transactions (telegram_id, delta, reason, operation_id)
-  values (p_telegram_id, v_delta, v_reason, p_operation_id);
+  if p_action <> 'sync' then
+    insert into public.moonix_game_point_transactions (telegram_id, delta, reason, operation_id)
+    values (p_telegram_id, v_delta, v_reason, p_operation_id);
+  end if;
 
   return query select true, v_player.points, v_player.energy, v_player.max_energy,
     v_player.tap_level, v_player.energy_level, v_player.auto_click_level, v_player.evolution;
