@@ -13,7 +13,7 @@ type TelegramPayment = {
 };
 
 type TelegramUpdate = {
-  callback_query?: { id: string; from: { id: number }; message?: { chat: { id: number } }; data?: string };
+  callback_query?: { id: string; from: { id: number }; message?: { chat: { id: number }; message_id?: number }; data?: string };
   pre_checkout_query?: {
     id: string;
     from: { id: number };
@@ -54,17 +54,21 @@ async function telegramApi(
   method: string,
   body: Record<string, unknown>
 ): Promise<boolean> {
+  try {
   const response = await fetch(
     `https://api.telegram.org/bot${botToken}/${method}`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(5000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }
   );
 
   const result = await response.json() as { ok?: boolean };
+  if (!response.ok || !result.ok) console.error('Telegram API failed', method, response.status);
   return response.ok && result.ok === true;
+  } catch { console.error('Telegram API request failed', method); return false; }
 }
 
 function menu(appUrl: string) {
@@ -147,7 +151,12 @@ export default async function handler(
       const username = process.env.BOT_USERNAME || "moonix_game_bot";
       text = `👥 MOONIX REFERRALS\n\nhttps://t.me/${username}?start=ref_${id}`;
     }
-    const sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl) });
+    const messageId = callback?.message?.message_id;
+    let sent = false;
+    if (messageId) {
+      sent = await telegramApi(botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text, reply_markup: menu(appUrl) });
+    }
+    if (!sent) sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl) });
     send(response, sent ? 200 : 502, { ok: sent });
     return;
   }
