@@ -1132,7 +1132,6 @@ import "./moonix-features.css";
                 <span className="section-label">{tr("GROW YOUR BALANCE", "УВЕЛИЧИВАЙ БАЛАНС")}</span>
                 <h2>{tr("MOONIX EARN", "ЗАРАБОТОК MOONIX")}</h2>
       
-                <MoonixFeatures features={features} evolution={evolution} name={player.username} points={points} rank={userRank} reward={amount => setPoints(p => p + amount)} ru={language === "RU"} />
                 <div className="earn-summary-card">
                   <div className="earn-summary-orbit">
                     <span className="earn-summary-core">M</span>
@@ -1218,6 +1217,7 @@ import "./moonix-features.css";
                 <p className="earn-note">
                   Rewarded ads are ready when TADS has an available offer.
                 </p>
+                <MoonixFeatures features={features} evolution={evolution} name={player.username} points={points} rank={userRank} reward={amount => setPoints(p => p + amount)} ru={language === "RU"} />
               </section>
             )}
       
