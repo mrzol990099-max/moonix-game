@@ -243,7 +243,7 @@
         const masterGainRef = useRef<GainNode | null>(null);
         const musicTimerRef = useRef<number | null>(null);
       const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
-      const [rewardedReady, setRewardedReady] = useState(false);
+      const [rewardedReady, setRewardedReady] = useState(false);\n      const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
         try {
           const stored = JSON.parse(localStorage.getItem(REWARDED_USAGE_KEY) || "[]");
@@ -428,7 +428,7 @@
             cancelled = true;
             window.clearInterval(timer);
           };
-        }, [activeTab, rewardedUsage.length]);
+        }, [activeTab, rewardedUsage.length, adRetry]);
      
          useEffect(() => {
           if (activeTab !== "EARN") return;
@@ -459,7 +459,7 @@
                   setNotice("+0.250 MOON REWARD RECEIVED");
                 }
               },
-              onAdsNotFound: () => setRewardedReady(false),
+              onAdsNotFound: () => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); },
             }).then((controller) => {
               if (cancelled) return;
               rewardedControllerRef.current = controller;
@@ -968,10 +968,10 @@
                     onClick={tap}
                     aria-label="Tap Moonix coin"
                   >
-                    {evolution <= 12 ? (
+                    {true ? (
                       <img
                         className="coin-art"
-                        src={`/images/coin-${evolution}.png`}
+                        src={`/images/coin-${Math.min(evolution, 12)}.png`}
                         alt={`Moonix coin evolution ${evolution}`}
                         draggable={false}
                       />
@@ -1238,7 +1238,7 @@
                 </div>
       
                 <p className="earn-note">
-                  Rewards will activate after AdsGram and partner verification are connected.
+                  Rewarded ads are ready when TADS has an available offer.
                 </p>
               </section>
             )}
