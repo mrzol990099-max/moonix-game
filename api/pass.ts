@@ -1,6 +1,6 @@
 import { getSupabaseConfig, validateTelegramInitData } from "./_shared.js";
 
-export default async function handler(request: Request): Promise<Response> {
+export async function POST(request: Request): Promise<Response> {
   if (request.method !== "POST") return Response.json({ error: "POST required" }, { status: 405 });
   const token = process.env.BOT_TOKEN;
   const db = getSupabaseConfig();
