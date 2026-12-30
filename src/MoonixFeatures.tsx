@@ -61,7 +61,6 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   features: Features; evolution: number; name: string; points: number; rank: number; reward: (amount: number) => void; ru: boolean;
 }) {
   const { progress: p, setProgress } = features;
-  const [passOpen, setPassOpen] = useState(false);
   const tasks = [
     { id: "tap50", title: ru ? "Сделай 50 тапов" : "Tap 50 times", value: p.taps, goal: 50, reward: 20 },
     { id: "tap250", title: ru ? "Сделай 250 тапов" : "Tap 250 times", value: p.taps, goal: 250, reward: 50 },
@@ -136,15 +135,6 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
         reward(Math.min(p.loginStreak || 1, 7) * 10);
       }}>{p.loginClaimDay === today() ? (ru ? "Получено" : "Claimed") : (ru ? "Забрать" : "Claim")}</button>
     </div>
-    <button className="mf-pass-entry" onClick={() => setPassOpen(true)}>
-      <span className="mf-pass-icon">♛</span><span><strong>{ru ? "Сезонный пропуск" : "Season pass"}</strong>
-      <small>{ru ? "Недельные награды" : "Weekly rewards"} · {p.weekTaps || 0} / 1500</small></span><b>›</b>
-    </button>
-    {passOpen && <SeasonPass progress={p} ru={ru} close={() => setPassOpen(false)} claim={(goal, amount) => {
-      if ((p.weekTaps || 0) < goal || p.seasonClaims?.includes(String(goal))) return;
-      setProgress(old => ({ ...old, seasonClaims: [...(old.seasonClaims || []), String(goal)] }));
-      reward(amount);
-    }} />}
     <h3>{ru ? "Достижения" : "Achievements"}</h3>
     {achievements.map(([title, unlocked], index) => {
       const key = String(index);
@@ -162,48 +152,46 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   </div>;
 }
 
-function SeasonPass({ progress, ru, close, claim }: {
-  progress: Progress; ru: boolean; close: () => void; claim: (goal: number, amount: number) => void;
+export function SeasonPage({ features, ru, reward }: {
+  features: Features; ru: boolean; reward: (amount: number) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    el?.showModal();
-    return () => { if (el?.open) el.close(); };
-  }, []);
+  const { progress: p, setProgress } = features;
   const tiers = [{ goal: 100, amount: 30 }, { goal: 500, amount: 80 }, { goal: 1500, amount: 200 }];
-  const taps = progress.weekTaps || 0;
-  const percent = Math.min(100, taps / 1500 * 100);
-  return <dialog ref={dialog} className="mf-pass-dialog" onClose={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
-    <div className="mf-pass-content">
-      <header className="mf-pass-header">
-        <span className="mf-pass-eyebrow">MOONIX · SEASON</span>
-        <button className="mf-pass-close" aria-label={ru ? "Закрыть" : "Close"} onClick={close}>×</button>
-        <div className="mf-pass-crown" aria-hidden="true">♛</div>
-        <h2>{ru ? "Сезонный пропуск" : "Season pass"}</h2>
-        <p>{ru ? "Тапай монету и открывай награды каждую неделю." : "Tap the coin to unlock rewards every week."}</p>
-      </header>
-      <div className="mf-pass-progress">
-        <div><strong>{ru ? "Прогресс сезона" : "Season progress"}</strong><span>{Math.min(taps, 1500)} / 1500</span></div>
-        <div className="mf-pass-track" role="progressbar" aria-label={ru ? "Прогресс" : "Progress"} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: percent + "%" }} /></div>
-        <small>{ru ? "Обновляется в понедельник, 00:00 UTC" : "Resets Monday at 00:00 UTC"}</small>
-      </div>
-      <div className="mf-pass-tiers">
-        {tiers.map((tier, index) => {
-          const claimed = progress.seasonClaims?.includes(String(tier.goal));
-          const ready = taps >= tier.goal;
-          return <div className={`mf-pass-tier ${ready ? "ready" : ""}`} key={tier.goal}>
-            <span className="mf-tier-number">0{index + 1}</span>
-            <div><strong>+{(tier.amount / 1000).toFixed(3)} MOON</strong>
-              <small>{tier.goal} {ru ? "тапов" : "taps"}</small></div>
-            <button disabled={!ready || claimed} onClick={() => claim(tier.goal, tier.amount)}>
-              {claimed ? (ru ? "Получено" : "Claimed") : ready ? (ru ? "Забрать" : "Claim") : (ru ? "Закрыто" : "Locked")}
-            </button>
-          </div>;
-        })}
-      </div>
+  const taps = p.weekTaps || 0;
+  const claim = (goal: number, amount: number) => {
+    if (taps < goal || p.seasonClaims?.includes(String(goal))) return;
+    setProgress(old => ({ ...old, seasonClaims: [...(old.seasonClaims || []), String(goal)] }));
+    reward(amount);
+  };
+  return <section className="upgrade-section tab-enter mf-season-page">
+    <span className="section-label">{ru ? "НЕДЕЛЬНЫЙ СЕЗОН" : "WEEKLY SEASON"}</span>
+    <h2>{ru ? "СЕЗОННЫЙ ПРОПУСК" : "SEASON PASS"}</h2>
+    <div className="mf-season-hero">
+      <div className="mf-season-badge" aria-hidden="true">♛</div>
+      <div><strong>{ru ? "Открывай награды" : "Unlock rewards"}</strong>
+        <p>{ru ? "Нажимай на монету. За каждые этапы получай MOON." : "Tap the coin to unlock MOON rewards at each milestone."}</p></div>
     </div>
-  </dialog>;
+    <div className="mf-season-progress">
+      <div><strong>{ru ? "Твой прогресс" : "Your progress"}</strong><span>{Math.min(taps, 1500)} / 1500</span></div>
+      <div className="mf-season-track" role="progressbar" aria-label={ru ? "Тапы за неделю" : "Weekly taps"} aria-valuenow={Math.min(taps, 1500)} aria-valuemin={0} aria-valuemax={1500}><i style={{ width: Math.min(100, taps / 15) + "%" }} /></div>
+      <small>{ru ? "Сброс каждый понедельник в 00:00 UTC" : "Resets every Monday at 00:00 UTC"}</small>
+    </div>
+    <h3 className="mf-season-heading">{ru ? "Награды сезона" : "Season rewards"}</h3>
+    <div className="mf-season-list">
+      {tiers.map((tier, index) => {
+        const claimed = p.seasonClaims?.includes(String(tier.goal));
+        const ready = taps >= tier.goal;
+        return <div className={`mf-season-row ${ready ? "is-ready" : ""}`} key={tier.goal}>
+          <span className="mf-season-level">0{index + 1}</span>
+          <div className="mf-season-info"><strong>+{(tier.amount / 1000).toFixed(3)} MOON</strong>
+            <small>{tier.goal} {ru ? "тапов" : "taps"}</small></div>
+          <button type="button" disabled={!ready || claimed} onClick={() => claim(tier.goal, tier.amount)}>
+            {claimed ? (ru ? "Получено" : "Claimed") : ready ? (ru ? "Забрать" : "Claim") : (ru ? "Закрыто" : "Locked")}
+          </button>
+        </div>;
+      })}
+    </div>
+  </section>;
 }
 
 export function WeeklyRank({ ru }: { ru: boolean }) {
