@@ -71,11 +71,15 @@ async function telegramApi(
   } catch { console.error('Telegram API request failed', method); return false; }
 }
 
-function menu(appUrl: string) {
+type Language = "en" | "ru";
+
+function menu(appUrl: string, lang: Language) {
+  const ru = lang === "ru";
   return { inline_keyboard: [
-    [{ text: "🌙 Open Moonix", web_app: { url: appUrl } }],
-    [{ text: "🎁 Daily bonus", callback_data: "daily" }, { text: "👥 Referrals", callback_data: "referrals" }],
-    [{ text: "👤 My profile", callback_data: "profile" }, { text: "❔ Help", callback_data: "help" }]
+    [{ text: ru ? "🌙 Открыть Moonix" : "🌙 Open Moonix", web_app: { url: appUrl } }],
+    [{ text: ru ? "🎁 Ежедневный подарок" : "🎁 Daily bonus", callback_data: "daily" }, { text: ru ? "👥 Рефералы" : "👥 Referrals", callback_data: "referrals" }],
+    [{ text: ru ? "👤 Мой профиль" : "👤 My profile", callback_data: "profile" }, { text: ru ? "❔ Помощь" : "❔ Help", callback_data: "help" }],
+    [{ text: ru ? "🌐 English" : "🌐 Русский", callback_data: ru ? "lang:en" : "lang:ru" }]
   ] };
 }
 
@@ -142,12 +146,37 @@ export default async function handler(
   if ((command === "/start" && message) || action) {
     const chatId = callback?.message?.chat.id ?? message?.chat.id;
     if (!chatId) { send(response, 200, { ok: true }); return; }
-    let text = "🌙 WELCOME TO MOONIX\n\nTap the coin, unlock evolutions, build your Auto Miner and rise on the leaderboard.\n\nThe moon is yours.";
-    if (action === "help") text = "❔ MOONIX HELP\n\nOpen Moonix to mine and upgrade. Use /daily for the daily bonus, /referral for invites and /profile for your stats.";
+    const id = callback?.from.id ?? message?.from?.id;
+    const config = getSupabaseConfig();
+    let lang: Language = "en";
+    let languageError = false;
+    if (id && config) {
+      const headers = { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, "Content-Type": "application/json" };
+      try {
+        if (action === "lang:ru" || action === "lang:en") {
+          const chosen = action === "lang:ru" ? "ru" : "en";
+          const r = await fetch(`${config.url}/rest/v1/moonix_bot_preferences?on_conflict=telegram_id`, {
+            method: "POST", headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ telegram_id: String(id), language: chosen }), signal: AbortSignal.timeout(5000)
+          });
+          if (r.ok) lang = chosen; else languageError = true;
+        } else {
+          const r = await fetch(`${config.url}/rest/v1/moonix_bot_preferences?telegram_id=eq.${id}&select=language`, { headers, signal: AbortSignal.timeout(5000) });
+          if (r.ok) {
+            const rows = await r.json() as Array<{ language: string }>;
+            if (rows[0]?.language === "ru") lang = "ru";
+          }
+        }
+      } catch { if (action?.startsWith("lang:")) languageError = true; }
+    } else if (action?.startsWith("lang:")) languageError = true;
+    const ru = lang === "ru";
+    let text = ru ? "🌙 ДОБРО ПОЖАЛОВАТЬ В MOONIX\n\nНажимай на монету, открывай эволюции, развивай автокликер и поднимайся в рейтинге." :
+      "🌙 WELCOME TO MOONIX\n\nTap the coin, unlock evolutions, build your Auto Miner and rise on the leaderboard.\n\nThe moon is yours.";
+    if (action === "lang:ru" || action === "lang:en") text = languageError ? "Language could not be saved. Please try again." : ru ? "🌐 Язык переключён на русский." : "🌐 Language switched to English.";
+    if (action === "help") text = ru ? "❔ ПОМОЩЬ MOONIX\n\nОткрой игру, чтобы добывать MOON и улучшать монету. /daily — подарок, /referral — приглашения, /profile — профиль." :
+      "❔ MOONIX HELP\n\nOpen Moonix to mine and upgrade. Use /daily for the gift, /referral for invites and /profile for your stats.";
     if (action === "daily") {
-      const id = callback?.from.id ?? message?.from?.id;
-      const config = getSupabaseConfig();
-      text = "🎁 Gift unavailable right now. Please try again later.";
+      text = ru ? "🎁 Подарок пока недоступен. Попробуй позже." : "🎁 Gift unavailable right now. Please try again later.";
       if (id && config) {
         try {
           const r = await fetch(`${config.url}/rest/v1/rpc/claim_moonix_daily`, {
@@ -156,36 +185,36 @@ export default async function handler(
           });
           if (r.ok) {
             const result = await r.json() as string;
-            text = result === "ok" ? "🎁 Gift received! +0.100 MOON added to your balance." :
-              result === "claimed" ? "🎁 You already claimed today's gift. Come back tomorrow." :
-              "🎁 Open Moonix once to create your player profile, then claim your gift.";
-          } else console.error("Daily claim failed", r.status);
+            text = result === "ok" ? (ru ? "🎁 Подарок получен! +0.100 MOON." : "🎁 Gift received! +0.100 MOON added to your balance.") :
+              result === "claimed" ? (ru ? "🎁 Сегодня подарок уже получен. Возвращайся завтра." : "🎁 You already claimed today's gift. Come back tomorrow.") :
+              (ru ? "🎁 Сначала открой Moonix, чтобы создать профиль." : "🎁 Open Moonix once to create your player profile, then claim your gift.");
+          }
         } catch { console.error("Daily claim request failed"); }
       }
     }
     if (action === "profile") {
-      const id = callback?.from.id ?? message?.from?.id;
-      const config = getSupabaseConfig();
-      text = "👤 Your MOONIX profile\n\nOpen Moonix to view your balance.";
+      text = ru ? "👤 Открой Moonix, чтобы увидеть баланс." : "👤 Your MOONIX profile\n\nOpen Moonix to view your balance.";
       if (id && config) {
-        const result = await fetch(`${config.url}/rest/v1/players?telegram_id=eq.${id}&select=points`, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}` } });
-        if (result.ok) {
-          const rows = await result.json() as Array<{ points: number }>;
-          text = `👤 YOUR MOONIX PROFILE\n\n💎 Balance: ${((Number(rows[0]?.points) || 0) / 1000).toFixed(3)} MOON`;
-        }
+        try {
+          const r = await fetch(`${config.url}/rest/v1/players?telegram_id=eq.${id}&select=points`, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}` }, signal: AbortSignal.timeout(5000) });
+          if (r.ok) {
+            const rows = await r.json() as Array<{ points: number }>;
+            const balance = ((Number(rows[0]?.points) || 0) / 1000).toFixed(3);
+            text = ru ? `👤 ПРОФИЛЬ MOONIX\n\n💎 Баланс: ${balance} MOON` : `👤 YOUR MOONIX PROFILE\n\n💎 Balance: ${balance} MOON`;
+          }
+        } catch { console.error("Profile request failed"); }
       }
     }
     if (action === "referrals") {
-      const id = callback?.from.id ?? message?.from?.id;
       const username = process.env.BOT_USERNAME || "moonix_game_bot";
-      text = `👥 MOONIX REFERRALS\n\nhttps://t.me/${username}?start=ref_${id}`;
+      text = `${ru ? "👥 РЕФЕРАЛЫ MOONIX" : "👥 MOONIX REFERRALS"}\n\nhttps://t.me/${username}?start=ref_${id}`;
     }
     const messageId = callback?.message?.message_id;
     let sent = false;
     if (messageId) {
-      sent = await telegramApi(botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text, reply_markup: menu(appUrl) });
+      sent = await telegramApi(botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text, reply_markup: menu(appUrl, lang) });
     }
-    if (!sent) sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl) });
+    if (!sent) sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl, lang) });
     send(response, sent ? 200 : 502, { ok: sent });
     return;
   }
