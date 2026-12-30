@@ -27,32 +27,38 @@ function readProgress(id: string): Progress {
     return refreshProgress(p ? { ...fresh, ...p } : fresh);
   } catch { return refreshProgress(fresh); }
 }
+function comboWindow(streak: number) {
+  return streak >= 100 ? 500 : streak >= 50 ? 700 : streak >= 25 ? 900 : 1200;
+}
+const comboRewards: Record<number, number> = { 10: 2, 25: 5, 50: 10, 100: 25 };
 export function useMoonixFeatures(id: string) {
   const [progress, setProgress] = useState(() => readProgress(id));
   const lastTap = useRef(0);
   const streak = useRef(0);
+  const comboTimer = useRef<number | null>(null);
   const [combo, setCombo] = useState(0);
   const [challenge, setChallenge] = useState<{ ends: number; taps: number } | null>(null);
   useEffect(() => { localStorage.setItem("moonix-features-" + id, JSON.stringify(progress)); }, [id, progress]);
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (Date.now() - lastTap.current > 1200) setCombo(0);
       setChallenge(c => c && c.ends < Date.now() && c.taps < 30 ? null : c && c.taps < 30 ? { ...c } : c);
       setProgress(p => p.day === today() && p.week === weekKey() ? p : refreshProgress(p));
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); if (comboTimer.current !== null) window.clearTimeout(comboTimer.current); };
   }, []);
   const tapFeature = useCallback(() => {
     const now = Date.now();
-    streak.current = now - lastTap.current < 1200 ? streak.current + 1 : 1;
+    streak.current = now - lastTap.current < comboWindow(streak.current) ? streak.current + 1 : 1;
     lastTap.current = now;
     setCombo(streak.current);
+    if (comboTimer.current !== null) window.clearTimeout(comboTimer.current);
+    comboTimer.current = window.setTimeout(() => { streak.current = 0; setCombo(0); }, comboWindow(streak.current));
     setChallenge(c => c && c.ends >= now ? { ...c, taps: Math.min(30, c.taps + 1) } : c);
     setProgress(previous => {
       const p = refreshProgress(previous);
       return { ...p, taps: p.taps + 1, total: p.total + 1, weekTaps: (p.weekTaps || 0) + 1, dailyBestCombo: Math.max(p.dailyBestCombo || 0, streak.current) };
     });
-    return streak.current % 10 === 0 ? 2 : 0;
+    return comboRewards[streak.current] || 0;
   }, []);
   return { progress, setProgress, combo, tapFeature, challenge, setChallenge };
 }
