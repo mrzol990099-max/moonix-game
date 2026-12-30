@@ -90,9 +90,6 @@
       const SAVE_KEY = "moonix-save-v2";
       const LAST_SEEN_KEY = "moonix-last-seen-v1";
       const SOUND_PREF_KEY = "moonix-sound-enabled-v1";
-      const SUPABASE_URL = "https://cfdsthurjnxzgfvrsmnb.supabase.co";
-      const SUPABASE_KEY = "sb_publishable_FkipnSZoIf11rTobH-G7ow_PLyAPV0n";
-      
       type TelegramIdentity = {
         id: string;
         username: string;
@@ -119,11 +116,7 @@
         return { id: "local-player", username: "MOONIX EXPLORER" };
       }
       
-      const supabaseHeaders = {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        "Content-Type": "application/json",
-      };
+
       
       const initialSave: SaveData = {
         points: 0,
@@ -484,20 +477,17 @@
       
           const loadCloudSave = async () => {
             try {
-              const playerQuery = `${SUPABASE_URL}/rest/v1/players?telegram_id=eq.${encodeURIComponent(player.id)}`;
-              let response = await fetch(
-                `${playerQuery}&select=*,auto_click_level`,
-                { headers: supabaseHeaders }
-              );
-              const supportsAutoClick = response.ok;
-              if (!response.ok) {
-                response = await fetch(`${playerQuery}&select=*`, {
-                  headers: supabaseHeaders,
-                });
-              }
+              const initData = window.Telegram?.WebApp?.initData;
+              if (!initData) return;
+              const response = await fetch("/api/players", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "load", initData })
+              });
+              if (!response.ok) return;
+              const supportsAutoClick = true;
               const rows = await response.json();
               const cloudSave = rows[0];
-              setAutoClickCloudReady(supportsAutoClick);
+              setAutoClickCloudReady(supportsAutoClick && (!cloudSave || Object.prototype.hasOwnProperty.call(cloudSave, "auto_click_level")));
       
               if (cloudSave) {
                 const cloudMaxEnergy = Math.max(
@@ -533,7 +523,7 @@
       
               setRemoteReady(true);
             } catch {
-              setRemoteReady(true);
+              console.warn('Cloud load unavailable');
             }
           };
       
@@ -566,18 +556,13 @@
         useEffect(() => {
           const loadLeaderboard = async () => {
             try {
-              const response = await fetch(
-                `${SUPABASE_URL}/rest/v1/players?select=telegram_id,username,points&order=points.desc&limit=50`,
-                { headers: supabaseHeaders }
-              );
+              const initData = window.Telegram?.WebApp?.initData;
+              if (!initData) return;
+              const response = await fetch("/api/players", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "leaderboard", initData }) });
               if (!response.ok) return;
               const rows = await response.json();
               setRemoteLeaderboard(
-                rows.map((row: { telegram_id: string; username: string; points: number }) => ({
-                  name: row.username || `Player #${row.telegram_id}`,
-                  points: Number(row.points) || 0,
-                  isUser: String(row.telegram_id) === player.id,
-                }))
+                rows as LeaderboardEntry[]
               );
             } catch {
               // Keep the local fallback leaderboard when the network is unavailable.
@@ -594,31 +579,24 @@
       
           const saveCloudPlayer = async () => {
             try {
-              await fetch(`${SUPABASE_URL}/rest/v1/players`, {
-                method: "POST",
-                headers: {
-                  ...supabaseHeaders,
-                  Prefer: "resolution=merge-duplicates,return=minimal",
-                },
-                body: JSON.stringify({
-                  telegram_id: player.id,
-                  username: player.username,
-                  points,
-                  energy,
-                  max_energy: maxEnergy,
-                  tap_level: tapLevel,
-                  energy_level: energyLevel,
-                  evolution,
-                  updated_at: new Date().toISOString(),
-                  ...(autoClickCloudReady ? { auto_click_level: autoClickLevel } : {}),
-                }),
+              const initData = window.Telegram?.WebApp?.initData;
+              if (!initData) return;
+              const response = await fetch("/api/players", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "save", initData, player: {
+                  points, energy, max_energy: maxEnergy, tap_level: tapLevel,
+                  energy_level: energyLevel, evolution,
+                  ...(autoClickCloudReady ? { auto_click_level: autoClickLevel } : {})
+                } })
               });
+              if (!response.ok) console.warn("Cloud save failed", response.status);
             } catch {
               // LocalStorage remains the offline fallback.
             }
           };
       
-          saveCloudPlayer();
+          const timer = window.setTimeout(saveCloudPlayer, 800);
+          return () => window.clearTimeout(timer);
         }, [
           remoteReady,
           autoClickCloudReady,
