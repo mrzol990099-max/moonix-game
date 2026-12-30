@@ -13,6 +13,7 @@ type TelegramPayment = {
 };
 
 type TelegramUpdate = {
+  callback_query?: { id: string; from: { id: number }; message?: { chat: { id: number } }; data?: string };
   pre_checkout_query?: {
     id: string;
     from: { id: number };
@@ -66,6 +67,14 @@ async function telegramApi(
   return response.ok && result.ok === true;
 }
 
+function menu(appUrl: string) {
+  return { inline_keyboard: [
+    [{ text: "🌙 Open Moonix", web_app: { url: appUrl } }],
+    [{ text: "🎁 Daily bonus", callback_data: "daily" }, { text: "👥 Referrals", callback_data: "referrals" }],
+    [{ text: "👤 My profile", callback_data: "profile" }, { text: "❔ Help", callback_data: "help" }]
+  ] };
+}
+
 export default async function handler(
   request: VercelRequest,
   response: VercelResponse
@@ -107,31 +116,39 @@ export default async function handler(
 
   const message = update.message;
   const messageText = message?.text?.trim() || "";
-  const command = messageText.split(/\\s+/)[0].split("@")[0];
+  const command = messageText.split(/\s+/)[0].split("@")[0];
 
-  if (command === "/start" && message) {
-    const appUrl =
-      process.env.MOONIX_APP_URL || "https://moonix-game.vercel.app";
-
-    const sent = await telegramApi(botToken, "sendMessage", {
-      chat_id: message.chat.id,
-      text:
-        "🌙 Добро пожаловать в MOONIX!\\n\\n" +
-        "Твоя лунная вселенная ждёт.\\n\\n" +
-        "🚀 Запускай приложение, собирай MOONIX и развивай свою империю!",
-      reply_markup: {
-        inline_keyboard: [[{
-          text: "🚀 Открыть MOONIX",
-          web_app: { url: appUrl },
-        }]],
-      },
-    });
-
-    if (sent) {
-      send(response, 200, { ok: true });
-    } else {
-      send(response, 502, { error: "Could not send start message" });
+  const appUrl = process.env.MOONIX_APP_URL || "https://moonix-game.vercel.app";
+  const callback = update.callback_query;
+  const action = callback?.data || ({ "/daily": "daily", "/referral": "referrals", "/profile": "profile", "/help": "help" } as Record<string,string>)[command];
+  if (callback) {
+    await telegramApi(botToken, "answerCallbackQuery", { callback_query_id: callback.id });
+  }
+  if ((command === "/start" && message) || action) {
+    const chatId = callback?.message?.chat.id ?? message?.chat.id;
+    if (!chatId) { send(response, 200, { ok: true }); return; }
+    let text = "🌙 WELCOME TO MOONIX\n\nTap the coin, unlock evolutions, build your Auto Miner and rise on the leaderboard.\n\nThe moon is yours.";
+    if (action === "help") text = "❔ MOONIX HELP\n\nOpen Moonix to mine and upgrade. Use /daily for the daily bonus, /referral for invites and /profile for your stats.";
+    if (action === "daily") text = "🎁 Daily bonus\n\nOpen Moonix to check your available rewards.";
+    if (action === "profile") {
+      const id = callback?.from.id ?? message?.from?.id;
+      const config = getSupabaseConfig();
+      text = "👤 Your MOONIX profile\n\nOpen Moonix to view your balance.";
+      if (id && config) {
+        const result = await fetch(`${config.url}/rest/v1/players?telegram_id=eq.${id}&select=points`, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}` } });
+        if (result.ok) {
+          const rows = await result.json() as Array<{ points: number }>;
+          text = `👤 YOUR MOONIX PROFILE\n\n💎 Balance: ${((Number(rows[0]?.points) || 0) / 1000).toFixed(3)} MOON`;
+        }
+      }
     }
+    if (action === "referrals") {
+      const id = callback?.from.id ?? message?.from?.id;
+      const username = process.env.BOT_USERNAME || "moonix_game_bot";
+      text = `👥 MOONIX REFERRALS\n\nhttps://t.me/${username}?start=ref_${id}`;
+    }
+    const sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl) });
+    send(response, sent ? 200 : 502, { ok: sent });
     return;
   }
 
