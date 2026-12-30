@@ -62,6 +62,18 @@ export default async function handler(
 
   const product = PRODUCTS[body.product];
 
+  if (body.product === "moon_pass") {
+    const db = getSupabaseConfig()!;
+    try {
+      const ready = await fetch(`${db.url}/rest/v1/moonix_pass?select=telegram_id&limit=1`, {
+        headers: { apikey: db.serviceKey, Authorization: `Bearer ${db.serviceKey}` }
+      });
+      if (!ready.ok) throw new Error("Pass storage unavailable");
+    } catch {
+      return Response.json({ error: "Pass is not configured yet" }, { status: 503 });
+    }
+  }
+
   const payload = createInvoicePayload(
     body.product,
     String(user.id),
