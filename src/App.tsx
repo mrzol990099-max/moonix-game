@@ -35,37 +35,37 @@
       
       const evolutions = [
         { name: "Dark Metal", cost: 0, material: "Black steel" },
-        { name: "Chrome", cost: 5000, material: "Polished chrome" },
-        { name: "Gold", cost: 20000, material: "Brushed gold" },
-        { name: "Obsidian", cost: 75000, material: "Black obsidian" },
-        { name: "Amethyst", cost: 250000, material: "Purple crystal" },
-        { name: "Galaxy", cost: 750000, material: "Cosmic platinum" },
-        { name: "Phantom", cost: 2000000, material: "Spectral metal" },
-        { name: "Quantum", cost: 6000000, material: "Quantum alloy" },
-        { name: "Eclipse", cost: 15000000, material: "Eclipse titanium" },
-        { name: "Dark Matter", cost: 40000000, material: "Dark matter" },
-        { name: "Plasma", cost: 100000000, material: "Plasma core" },
-        { name: "Titan", cost: 250000000, material: "Titanium" },
-        { name: "Relic", cost: 600000000, material: "Ancient cosmic alloy" },
-        { name: "Celestial", cost: 1500000000, material: "Celestial metal" },
-        { name: "Moonix Prime", cost: 4000000000, material: "Prime matter" },
+        { name: "Chrome", cost: 7000, material: "Polished chrome" },
+        { name: "Gold", cost: 28000, material: "Brushed gold" },
+        { name: "Obsidian", cost: 105000, material: "Black obsidian" },
+        { name: "Amethyst", cost: 350000, material: "Purple crystal" },
+        { name: "Galaxy", cost: 1050000, material: "Cosmic platinum" },
+        { name: "Phantom", cost: 2800000, material: "Spectral metal" },
+        { name: "Quantum", cost: 8400000, material: "Quantum alloy" },
+        { name: "Eclipse", cost: 21000000, material: "Eclipse titanium" },
+        { name: "Dark Matter", cost: 56000000, material: "Dark matter" },
+        { name: "Plasma", cost: 140000000, material: "Plasma core" },
+        { name: "Titan", cost: 350000000, material: "Titanium" },
+        { name: "Relic", cost: 840000000, material: "Ancient cosmic alloy" },
+        { name: "Celestial", cost: 2100000000, material: "Celestial metal" },
+        { name: "Moonix Prime", cost: 5600000000, material: "Prime matter" },
       ];
       
       const tapCosts = [
-        0, 500, 2000, 7500, 20000,
-        60000, 150000, 400000, 1000000, 2500000,
+        0, 675, 2700, 10125, 27000,
+        81000, 202500, 540000, 1350000, 3375000,
       ];
       
       const tapValues = [1, 2, 4, 7, 12, 20, 32, 50, 80, 125];
       
       const energyCosts = [
-        0, 1000, 3500, 10000, 25000,
-        60000, 150000, 400000, 1000000, 2500000,
+        0, 1350, 4725, 13500, 33750,
+        81000, 202500, 540000, 1350000, 3375000,
       ];
       
       const autoClickCosts = [
-        3000, 10000, 25000, 60000, 150000,
-        400000, 1000000, 2500000, 6000000, 15000000,
+        4500, 15000, 37500, 90000, 225000,
+        600000, 1500000, 3750000, 9000000, 22500000,
       ];
       
       const autoClickValues = [0, 1, 2, 4, 7, 12, 20, 32, 50, 80, 125];
@@ -710,7 +710,7 @@
           playTapSound();
           setPoints((current) => current + tapPower);
           setEnergy((current) => current - 1);
-          setNotice(`+${tapPower} MP`);
+          setNotice(`+${formatMP(tapPower)} MOON`);
         };
       
         const buyTapUpgrade = () => {
@@ -722,7 +722,7 @@
           const cost = tapCosts[tapLevel];
       
           if (points < cost) {
-            setNotice("NOT ENOUGH MP");
+            setNotice("NOT ENOUGH MOON");
             return;
           }
       
@@ -740,7 +740,7 @@
           const cost = energyCosts[energyLevel];
       
           if (points < cost) {
-            setNotice("NOT ENOUGH MP");
+            setNotice("NOT ENOUGH MOON");
             return;
           }
       
@@ -759,7 +759,7 @@
       
           const cost = autoClickCosts[autoClickLevel];
           if (points < cost) {
-            setNotice("NOT ENOUGH MP");
+            setNotice("NOT ENOUGH MOON");
             return;
           }
       
@@ -777,7 +777,7 @@
           const next = evolutions[evolution];
       
           if (points < next.cost) {
-            setNotice("NOT ENOUGH MP");
+            setNotice("NOT ENOUGH MOON");
             return;
           }
       
@@ -1059,10 +1059,10 @@
                   <div className="upgrade-icon">✦</div>
                   <div className="upgrade-info">
                     <strong>{tr("TAP CORE", "ЯДРО ТАПА")}</strong>
-                    <span>Level {tapLevel} · {tapPower} MP per tap</span>
+                    <span>Level {tapLevel} · {formatMP(tapPower)} MOON per tap</span>
                     <small>
                       {nextTapCost !== null
-                        ? `NEXT: ${tapValues[tapLevel]} MP PER TAP`
+                        ? `NEXT: ${formatMP(tapValues[tapLevel])} MOON PER TAP`
                         : "MAXIMUM POWER"}
                     </small>
                   </div>
@@ -1079,10 +1079,10 @@
                   <div className="upgrade-icon">◉</div>
                   <div className="upgrade-info">
                     <strong>{tr("AUTO MINER", "АВТОМАЙНЕР")}</strong>
-                    <span>Level {autoClickLevel} · +{autoClickPower} MP / 5 SEC</span>
+                    <span>Level {autoClickLevel} · +{formatMP(autoClickPower)} MOON / 5 SEC</span>
                     <small>
                       {nextAutoClickCost !== null
-                        ? `NEXT: +${autoClickValues[autoClickLevel + 1]} MP / 5 SEC`
+                        ? `NEXT: +${formatMP(autoClickValues[autoClickLevel + 1])} MOON / 5 SEC`
                         : "MAXIMUM AUTO POWER"}
                     </small>
                   </div>
@@ -1151,7 +1151,7 @@
                   </div>
                   <div>
                     <span className="earn-summary-label">{tr("REWARD HUB", "ЦЕНТР НАГРАД")}</span>
-                    <strong>MORE MP. MORE MOON.</strong>
+                    <strong>MORE MOON. MORE EVOLUTIONS.</strong>
                     <p>Complete partner tasks and turn your time into Moonix Points.</p>
                   </div>
                 </div>
@@ -1162,8 +1162,8 @@
                       <span className="earn-summary-label">{tr("INVITE & EARN", "ПРИГЛАСИ И ЗАРАБОТАЙ")}</span>
                       <strong>{tr("BUILD THE MOONIX CREW", "СОБЕРИ КОМАНДУ MOONIX")}</strong>
                     </div>
-                    <div className="referral-reward">+250 MP</div>
-                    <div className="referral-reward">+500 MP</div>
+                    <div className="referral-reward">+0.250 MOON</div>
+                    <div className="referral-reward">+0.500 MOON</div>
                   </div>
                   <p>Invite a friend and both explorers receive a Moonix reward.</p>
                   <p>Invite a friend for +0.500 MOON each. Reach 3 referrals for +1.000 MOON, then 5 for +2.500 MOON.</p>
@@ -1246,7 +1246,7 @@
                   </div>
                   <div className="rank-summary-points">
                     <span>BALANCE</span>
-                    <strong>{formatMP(points)} MP</strong>
+                    <strong>{formatMP(points)} MOON</strong>
                   </div>
                 </div>
       
