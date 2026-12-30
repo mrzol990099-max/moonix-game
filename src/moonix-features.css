@@ -13,17 +13,27 @@
 .moonix-features details{padding:8px 0;color:#ded1ff}
 .moonix-features summary{cursor:pointer;font-weight:600}
 
-.moonix-features .mf-pass-entry{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:14px;margin:14px 0;background:linear-gradient(120deg,#38235f,#22173b);border:1px solid #8064c5;border-radius:16px;color:#f4edff}
-.mf-pass-entry span:nth-child(2){flex:1}.mf-pass-entry small{display:block;margin-top:3px;color:#c8b8ec}.mf-pass-icon{font-size:28px;color:#ffd477}
-.mf-pass-dialog{color:#f4edff;background:#171127;border:1px solid #7658b5;border-radius:22px;padding:0;width:min(460px,calc(100vw - 28px));max-height:85vh;overflow:auto;box-shadow:0 18px 80px #0009}
-.mf-pass-dialog::backdrop{background:#080511bb;backdrop-filter:blur(4px)}
-.mf-pass-content{padding:20px}.mf-pass-header{position:relative;text-align:center;padding:18px 8px 12px;background:radial-gradient(ellipse at top,#56359a80,transparent 75%);border-radius:16px}
-.mf-pass-eyebrow{font-size:11px;letter-spacing:2px;color:#c7b3ff}.mf-pass-crown{font-size:52px;color:#ffd477;line-height:1.2;text-shadow:0 0 24px #ffc65d66}
-.mf-pass-header h2{margin:4px 0;font-size:26px;color:#fff}.mf-pass-header p{font-size:14px;color:#d2c6eb;margin:6px 0}
-.mf-pass-close{position:absolute;top:0;right:0;border:1px solid #715899;border-radius:50%;width:34px;height:34px;background:#2a1e42;color:white;font-size:23px;cursor:pointer}
-.mf-pass-progress{padding:14px 0}.mf-pass-progress>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:14px}
-.mf-pass-track{height:10px;border-radius:20px;background:#392b53;overflow:hidden;margin:9px 0}.mf-pass-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8155eb,#e0aaff)}
-.mf-pass-progress small,.mf-pass-tier small{color:#c1b2de;font-size:12px}
-.mf-pass-tiers{display:grid;gap:8px}.mf-pass-tier{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #43335e;border-radius:13px;background:#211832}
-.mf-pass-tier.ready{border-color:#8d6bd3}.mf-tier-number{color:#b99cf8;font-weight:700}.mf-pass-tier>div{flex:1}.mf-pass-tier small{display:block}
-.mf-pass-tier button{border:1px solid #8a6acb;border-radius:9px;background:#6644ad;color:#fff;padding:8px 10px;cursor:pointer}.mf-pass-tier button:disabled{background:#302341;color:#ab9cbe;cursor:default}
+
+.mf-season-page{min-width:0}
+.mf-season-hero{display:flex;align-items:center;gap:14px;padding:18px;margin:14px 0;border:1px solid rgba(210,169,255,.24);border-radius:16px;background:linear-gradient(125deg,rgba(103,57,155,.46),rgba(35,21,61,.55));}
+.mf-season-badge{display:grid;place-items:center;flex:0 0 52px;height:52px;border-radius:15px;color:#f6d28a;background:rgba(255,205,125,.09);border:1px solid rgba(255,205,125,.25);font-size:30px}
+.mf-season-hero strong,.mf-season-progress strong,.mf-season-info strong{color:#f3e6ff}
+.mf-season-hero p{margin:5px 0 0;font-size:13px;line-height:1.45;color:#cbb9e0}
+.mf-season-progress{padding:16px;margin:12px 0 20px;border:1px solid rgba(213,185,255,.16);border-radius:15px;background:rgba(25,16,44,.65)}
+.mf-season-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#e9d8ff}
+.mf-season-track{height:9px;overflow:hidden;border-radius:12px;background:rgba(185,143,245,.16);margin:10px 0}
+.mf-season-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#9754e0,#e2a9ff);transition:width .25s}
+.mf-season-progress small,.mf-season-info small{color:#bba8d2;font-size:12px}
+.mf-season-heading{font-size:16px;color:#e9d9ff;margin:16px 0 10px}
+.mf-season-list{display:grid;gap:9px}
+.mf-season-row{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid rgba(214,183,255,.17);border-radius:14px;background:linear-gradient(130deg,rgba(48,29,75,.65),rgba(20,13,35,.7))}
+.mf-season-row.is-ready{border-color:rgba(210,160,255,.52)}
+.mf-season-level{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:11px;background:rgba(151,96,218,.18);color:#d6b5ff;font-size:13px;font-weight:700}
+.mf-season-info{flex:1;min-width:0}.mf-season-info small{display:block;margin-top:3px}
+.mf-season-row button{border:1px solid rgba(201,157,255,.4);border-radius:9px;padding:8px 10px;background:linear-gradient(130deg,#7744a8,#4e2d75);color:#fff;font-size:12px;font-weight:700}
+.mf-season-row button:disabled{background:rgba(75,54,98,.3);border-color:rgba(188,156,224,.15);color:#b5a5c8}
+.bottom-nav .nav-button{min-width:0;flex:1;padding-inline:2px;letter-spacing:.5px}
+
+.mf-combo{position:absolute;top:7%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid rgba(218,176,255,.35);border-radius:24px;background:linear-gradient(120deg,rgba(65,37,94,.88),rgba(29,17,49,.85));box-shadow:0 0 18px rgba(153,83,230,.22),inset 0 1px 0 rgba(255,255,255,.1);color:#e6caff;white-space:nowrap}
+.mf-combo span{font-size:10px;font-weight:700;letter-spacing:2px}
+.mf-combo strong{font-size:19px;line-height:1.1;letter-spacing:.3px;color:#fff0c9;text-shadow:0 0 12px #b47aff88;font-variant-numeric:tabular-nums}
