@@ -1,6 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const PRODUCTS = {
+  moon_pass: {
+    title: "MOONIX PASS",
+    description: "15 days of Moonix Pass benefits",
+    stars: 99,
+    days: 15,
+    crownLevel: 0,
+  },
   crown_1: {
     title: "MOONIX CROWN I",
     description: "+10% Auto Miner for 7 days",
