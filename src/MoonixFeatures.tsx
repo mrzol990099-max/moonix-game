@@ -37,7 +37,7 @@ export function useMoonixFeatures(id: string) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (Date.now() - lastTap.current > 1200) setCombo(0);
-      setChallenge(c => c && c.ends < Date.now() && c.taps < 30 ? null : c);
+      setChallenge(c => c && c.ends < Date.now() && c.taps < 30 ? null : c && c.taps < 30 ? { ...c } : c);
       setProgress(p => p.day === today() && p.week === weekKey() ? p : refreshProgress(p));
     }, 1000);
     return () => window.clearInterval(timer);
@@ -75,6 +75,8 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
     ["classic", ru ? "Классика" : "Classic", 0],
     ["ice", ru ? "Лёд" : "Ice", 50],
     ["sunset", ru ? "Закат" : "Sunset", 250],
+    ["violet", ru ? "Неон" : "Neon", 1000],
+    ["solar", ru ? "Солнце" : "Solar", 5000],
   ] as const;
   async function shareCard() {
     const canvas = document.createElement("canvas");
@@ -115,7 +117,7 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
     })}
     <h3>{ru ? "Тап-спринт" : "Tap sprint"}</h3>
     <div className="mf-row"><div><strong>{ru ? "30 тапов за 20 секунд" : "30 taps in 20 seconds"}</strong>
-      <small>{features.challenge ? features.challenge.taps + " / 30" : "+0.025 MOON"}</small></div>
+      <small>{features.challenge ? features.challenge.taps + " / 30 · " + Math.max(0, Math.ceil((features.challenge.ends - Date.now()) / 1000)) + "s" : "+0.025 MOON"}</small></div>
       <button disabled={p.claimed.includes("sprint")} onClick={() => {
         if (p.claimed.includes("sprint")) return;
         if (features.challenge && features.challenge.taps >= 30) {
