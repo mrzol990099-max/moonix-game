@@ -1,9 +1,9 @@
-.moonix-features{margin:16px 0;padding:16px;border:1px solid #634d9d;border-radius:16px;background:#19132b;color:#f4edff}
-.moonix-features h3{margin:14px 0 8px;font-size:1.1rem;color:#cfbaff}
-.mf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff18}
-.mf-row small{display:block;color:#c5b7e5}
-.moonix-features button{border:1px solid #9275df;border-radius:10px;background:#573b9d;color:white;padding:8px 12px;cursor:pointer}
-.moonix-features button:disabled{opacity:.55;cursor:default}
+.moonix-features{margin:16px 0;padding:0;font-family:inherit}
+.moonix-features h3{margin:14px 0 8px;font-family:inherit;font-size:16px;font-weight:800;color:#f1e5ff}
+.mf-row{margin:8px 0;justify-content:space-between;font-size:10px;color:inherit}
+.mf-row small{display:block;color:#9c83b5;font-size:8px;letter-spacing:.35px}
+
+
 .mf-share{margin-top:14px;width:100%}
 .mf-combo{position:absolute;top:8%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#ffd676;font-weight:bold}
 .mf-skin-ice .coin-art{filter:hue-rotate(55deg) saturate(1.25)}
@@ -38,19 +38,12 @@
 .mf-combo span{font-size:10px;font-weight:700;letter-spacing:2px}
 .mf-combo strong{font-size:19px;line-height:1.1;letter-spacing:.3px;color:#fff0c9;text-shadow:0 0 12px #b47aff88;font-variant-numeric:tabular-nums}
 
-/* Match the game typography and keep daily rewards readable on narrow screens. */
+
+.mf-daily-section{margin-top:20px}
+.mf-daily-heading{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-bottom:10px}
+.mf-daily-heading h3{margin:4px 0 0}.mf-daily-heading>small{color:#9c83b5;font-size:8px}
+.mf-daily-section .earn-task-card{margin:8px 0}
+.mf-daily-track{height:4px;border-radius:8px;background:rgba(195,153,255,.14);overflow:hidden;margin-top:5px}
+.mf-daily-track i{display:block;height:100%;border-radius:inherit;background:#b184ee}
 .mf-season-page,.mf-season-page button,.moonix-features,.moonix-features button{font-family:inherit;font-style:normal}
 .mf-season-page>h2{font-family:inherit;font-weight:800;letter-spacing:.035em;line-height:1.15}
-.mf-season-page .section-label,.mf-season-page strong,.mf-season-page small,.mf-season-page h3{font-family:inherit;font-style:normal;letter-spacing:normal}
-.mf-season-page .section-label{letter-spacing:.12em}
-.mf-daily-section{margin-top:24px;padding-top:16px;border-top:1px solid rgba(211,181,255,.18)}
-.mf-daily-heading{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-bottom:12px}
-.mf-daily-heading h3{margin:4px 0 0;font-size:19px;font-weight:800;color:#eadcff}
-.mf-daily-heading>small{color:#bca9d0;font-size:11px;text-align:right}
-.mf-daily-card{display:flex;align-items:center;gap:10px;padding:12px;margin:8px 0;border-radius:14px;border:1px solid rgba(206,174,255,.18);background:linear-gradient(130deg,rgba(49,30,76,.65),rgba(24,15,40,.7))}
-.mf-daily-card.is-ready{border-color:rgba(199,149,255,.45)}
-.mf-daily-icon{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border-radius:10px;background:rgba(169,110,239,.15);color:#dfbaff;font-size:20px}
-.mf-daily-info{flex:1;min-width:0}.mf-daily-info strong,.mf-daily-info small{display:block}.mf-daily-info strong{font-size:14px;font-weight:700;color:#f1e5ff}.mf-daily-info small{font-size:11px;color:#bdacd1;margin-top:3px}
-.mf-daily-track{height:5px;border-radius:10px;background:rgba(195,153,255,.14);overflow:hidden;margin-top:7px}.mf-daily-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#995be4,#d8a1ff)}
-.moonix-features .mf-daily-card button{font-size:11px;font-weight:700;padding:8px;white-space:nowrap}
-@media(max-width:380px){.mf-daily-icon{display:none}.mf-daily-card{padding:10px;gap:8px}}
