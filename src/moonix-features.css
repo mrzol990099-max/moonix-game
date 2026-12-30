@@ -47,3 +47,7 @@
 .mf-daily-track i{display:block;height:100%;border-radius:inherit;background:#b184ee}
 .mf-season-page,.mf-season-page button,.moonix-features,.moonix-features button{font-family:inherit;font-style:normal}
 .mf-season-page>h2{font-family:inherit;font-weight:800;letter-spacing:.035em;line-height:1.15}
+
+.moon-pass-active .coin-art {
+  filter: hue-rotate(24deg) saturate(1.35) drop-shadow(0 0 18px #b78cff99);
+}
