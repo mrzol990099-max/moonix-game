@@ -1,4 +1,5 @@
 import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./MoonixFeatures";
+import { MoonPassCard, useMoonPass } from "./MoonPass";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
       import "./App.css";
@@ -197,6 +198,7 @@ import "./moonix-features.css";
       }
       
       function App() {
+        const pass = useMoonPass();
         const [isLoading, setIsLoading] = useState(true);
         const [loadingProgress, setLoadingProgress] = useState(0);
       
@@ -247,7 +249,7 @@ import "./moonix-features.css";
         }
       });
       
-        const tapPower = tapValues[tapLevel - 1];
+        const tapPower = tapValues[tapLevel - 1] + (pass.active ? Math.ceil(tapValues[tapLevel - 1] * 0.1) : 0);
         const autoClickPower = autoClickValues[autoClickLevel];
       const rewardedRemaining = Math.max(0, REWARDED_LIMIT - rewardedUsage.length);
       
@@ -378,7 +380,7 @@ import "./moonix-features.css";
         }, []);
       
         useEffect(() => {
-          if (activeTab !== "EARN") return;
+          if (activeTab !== "EARN" || pass.active) return;
      
            let cancelled = false;
            let attempts = 0;
@@ -420,10 +422,10 @@ import "./moonix-features.css";
             cancelled = true;
             window.clearInterval(timer);
           };
-        }, [activeTab, rewardedUsage.length, adRetry]);
+        }, [activeTab, rewardedUsage.length, adRetry, pass.active]);
      
          useEffect(() => {
-          if (activeTab !== "EARN") return;
+          if (activeTab !== "EARN" || pass.active) return;
     
           let cancelled = false;
           let attempts = 0;
@@ -466,7 +468,7 @@ import "./moonix-features.css";
             rewardedControllerRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab, adRetry, rewardedUsage.length]);
+        }, [activeTab, adRetry, rewardedUsage.length, pass.active]);
     
         const watchRewardedAd = () => {
           if (!rewardedControllerRef.current) {
@@ -871,7 +873,7 @@ import "./moonix-features.css";
         }
       
         return (
-          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}`}>
+          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}${pass.active ? " moon-pass-active" : ""}`}>
             <div className="cosmic-background" />
             <div className="background-vignette" />
             <div className="background-stars" />
@@ -1165,10 +1167,10 @@ import "./moonix-features.css";
                   </div>
                 </div>
       
-                <div className="tads-earn-widget" aria-label="Sponsored offer">
+                {!pass.active && <div className="tads-earn-widget" aria-label="Sponsored offer">
                   <div id={"tads-container-" + TADS_WIDGET_ID} />
                   <span className="tads-earn-widget__hint">Loading offer…</span>
-                </div>
+                </div>}
       
                 <div className="earn-task-list">
                   {[
@@ -1176,7 +1178,7 @@ import "./moonix-features.css";
                     ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+0.500 MOON", "PARTNERS SOON", ""],
                     ["REFERRALS", "Invite friends to Moonix", "↗", "+0.250 MOON", "COMING SOON", ""],
                     ["BINANCE PARTNER", "Open the official referral page", "◈", "MP AFTER SETUP", "LINK ACTIVE · TRACKING PENDING", "https://www.binance.com/register?ref=440052362"],
-                  ].map(([title, description, icon, reward, status, url]) => (
+                  ].filter(([title]) => !pass.active || title !== "WATCH & EARN").map(([title, description, icon, reward, status, url]) => (
                     <div className="earn-task-card" key={title}>
                       <div className="earn-task-icon">{icon}</div>
                       <div className="earn-task-info">
@@ -1221,7 +1223,7 @@ import "./moonix-features.css";
               </section>
             )}
       
-            {activeTab === "PASS" && <SeasonPage features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} />}
+            {activeTab === "PASS" && <><MoonPassCard pass={pass} ru={language === "RU"} setBalance={setPoints} /><SeasonPage premium={pass.active} features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /></>}
 
             {activeTab === "RANK" && (
               <section className="upgrade-section rank-section tab-enter tab-panel-rank">
@@ -1287,15 +1289,3 @@ import "./moonix-features.css";
       }
       
       export default App;
-      
-     
-     
-    
-    
-   
-   
-  
-  
- 
- 
-
