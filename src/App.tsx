@@ -1,4 +1,4 @@
-import { useMoonixFeatures, MoonixFeatures, WeeklyRank } from "./MoonixFeatures";
+import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./MoonixFeatures";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
       import "./App.css";
@@ -167,9 +167,13 @@ import "./moonix-features.css";
       
       const formatMP = (value: number) => (value / 1000).toFixed(3);
       
-      type NavTab = "HOME" | "EARN" | "UPGRADE" | "RANK";
+      type NavTab = "HOME" | "EARN" | "UPGRADE" | "RANK" | "PASS";
       
       function NavIcon({ tab }: { tab: NavTab }) {
+        if (tab === "PASS") return <svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8l4 3 4-6 4 6 4-3-2 10H6z" />
+          <path className="nav-svg-accent" d="M7 15.5h10" />
+        </svg>;
         if (tab === "EARN") {
           return (
             <svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -962,7 +966,7 @@ import "./moonix-features.css";
                     )}
                   </button>
       
-                  {features.combo >= 2 && <div className="mf-combo">🔥 COMBO ×{features.combo}</div>}
+                  {features.combo >= 2 && <div className="mf-combo" aria-live="off"><span>{tr("COMBO", "КОМБО")}</span><strong>×{features.combo}</strong></div>}
                   <div className="tap-feedback-layer" aria-hidden="true">
                     {floatingGains.map((gain) => (
                       <span
@@ -1217,6 +1221,8 @@ import "./moonix-features.css";
               </section>
             )}
       
+            {activeTab === "PASS" && <SeasonPage features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} />}
+
             {activeTab === "RANK" && (
               <section className="upgrade-section rank-section tab-enter tab-panel-rank">
                 <span className="section-label">{tr("MOONIX COMMUNITY", "СООБЩЕСТВО MOONIX")}</span>
@@ -1258,7 +1264,7 @@ import "./moonix-features.css";
             )}
       
             <nav className="bottom-nav">
-              {["HOME", "EARN", "UPGRADE", "RANK"].map((tab) => (
+              {["HOME", "EARN", "UPGRADE", "PASS", "RANK"].map((tab) => (
                 <button
                   key={tab}
                   className={`nav-button ${activeTab === tab ? "active" : ""}`}
@@ -1270,7 +1276,7 @@ import "./moonix-features.css";
                   <span className="nav-icon">
                     <NavIcon tab={tab as NavTab} />
                   </span>
-                  <span>{tr(tab, tab === "HOME" ? "ГЛАВНАЯ" : tab === "EARN" ? "ЗАРАБОТОК" : tab === "UPGRADE" ? "УЛУЧШЕНИЯ" : "РАНГ")}</span>
+                  <span>{tr(tab, tab === "HOME" ? "ГЛАВНАЯ" : tab === "EARN" ? "ЗАРАБОТОК" : tab === "UPGRADE" ? "УЛУЧШЕНИЯ" : tab === "PASS" ? "ПРОПУСК" : "РАНГ")}</span>
                 </button>
               ))}
             </nav>
