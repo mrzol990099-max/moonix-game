@@ -144,7 +144,25 @@ export default async function handler(
     if (!chatId) { send(response, 200, { ok: true }); return; }
     let text = "🌙 WELCOME TO MOONIX\n\nTap the coin, unlock evolutions, build your Auto Miner and rise on the leaderboard.\n\nThe moon is yours.";
     if (action === "help") text = "❔ MOONIX HELP\n\nOpen Moonix to mine and upgrade. Use /daily for the daily bonus, /referral for invites and /profile for your stats.";
-    if (action === "daily") text = "🎁 Daily bonus\n\nOpen Moonix to check your available rewards.";
+    if (action === "daily") {
+      const id = callback?.from.id ?? message?.from?.id;
+      const config = getSupabaseConfig();
+      text = "🎁 Gift unavailable right now. Please try again later.";
+      if (id && config) {
+        try {
+          const r = await fetch(`${config.url}/rest/v1/rpc/claim_moonix_daily`, {
+            method: "POST", headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_telegram_id: String(id) }), signal: AbortSignal.timeout(5000)
+          });
+          if (r.ok) {
+            const result = await r.json() as string;
+            text = result === "ok" ? "🎁 Gift received! +0.100 MOON added to your balance." :
+              result === "claimed" ? "🎁 You already claimed today's gift. Come back tomorrow." :
+              "🎁 Open Moonix once to create your player profile, then claim your gift.";
+          } else console.error("Daily claim failed", r.status);
+        } catch { console.error("Daily claim request failed"); }
+      }
+    }
     if (action === "profile") {
       const id = callback?.from.id ?? message?.from?.id;
       const config = getSupabaseConfig();
