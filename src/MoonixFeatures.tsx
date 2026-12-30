@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Progress = { day: string; taps: number; total: number; claimed: string[]; skin: string;
-  week?: string; weekTaps?: number; seasonClaims?: string[]; achievementClaims?: string[];
+  dailyBestCombo?: number; week?: string; weekTaps?: number; seasonClaims?: string[]; achievementClaims?: string[];
   loginDay?: string; loginStreak?: number; loginClaimDay?: string;
 };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -15,7 +15,7 @@ function refreshProgress(p: Progress): Progress {
   const week = weekKey();
   const yesterday = new Date(Date.parse(day) - 86400000).toISOString().slice(0, 10);
   return { ...p,
-    ...(p.day !== day ? { day, taps: 0, claimed: [] } : {}),
+    ...(p.day !== day ? { day, taps: 0, claimed: [], dailyBestCombo: 0 } : {}),
     ...(p.week !== week ? { week, weekTaps: 0, seasonClaims: [] } : {}),
     ...(p.loginDay !== day ? { loginDay: day, loginStreak: p.loginDay === yesterday ? (p.loginStreak || 0) + 1 : 1 } : {})
   };
@@ -50,7 +50,7 @@ export function useMoonixFeatures(id: string) {
     setChallenge(c => c && c.ends >= now ? { ...c, taps: Math.min(30, c.taps + 1) } : c);
     setProgress(previous => {
       const p = refreshProgress(previous);
-      return { ...p, taps: p.taps + 1, total: p.total + 1, weekTaps: (p.weekTaps || 0) + 1 };
+      return { ...p, taps: p.taps + 1, total: p.total + 1, weekTaps: (p.weekTaps || 0) + 1, dailyBestCombo: Math.max(p.dailyBestCombo || 0, streak.current) };
     });
     return streak.current % 10 === 0 ? 2 : 0;
   }, []);
@@ -64,7 +64,7 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   const tasks = [
     { id: "tap50", title: ru ? "Сделай 50 тапов" : "Tap 50 times", value: p.taps, goal: 50, reward: 20 },
     { id: "tap250", title: ru ? "Сделай 250 тапов" : "Tap 250 times", value: p.taps, goal: 250, reward: 50 },
-    { id: "evo", title: ru ? "Открой вторую эволюцию" : "Unlock evolution 2", value: evolution, goal: 2, reward: 30 },
+    { id: "combo10", title: ru ? "Собери комбо ×10" : "Reach a ×10 combo", value: p.dailyBestCombo || 0, goal: 10, reward: 30 },
   ];
   const achievements = [
     [ru ? "Первый шаг" : "First steps", p.total >= 1],
@@ -106,15 +106,6 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   }
   return <div className="moonix-features">
     <details><summary>{ru ? "Как играть" : "How to play"}</summary><p>{ru ? "Нажимай на монету, улучшай тап и автокликер. Быстрые серии дают бонус. Забирай награды здесь." : "Tap the coin, upgrade taps and the auto miner. Fast streaks earn a bonus. Claim rewards here."}</p></details>
-    <h3>{ru ? "Ежедневные задания" : "Daily missions"}</h3>
-    {tasks.map(t => {
-      const claimed = p.claimed.includes(t.id);
-      return <div className="mf-row" key={t.id}><div><strong>{t.title}</strong><small>{Math.min(t.value, t.goal)} / {t.goal} · +{(t.reward / 1000).toFixed(3)} MOON</small></div>
-        <button disabled={claimed || t.value < t.goal} onClick={() => {
-          if (claimed || t.value < t.goal) return;
-          setProgress(old => ({ ...old, claimed: [...old.claimed, t.id] })); reward(t.reward);
-        }}>{claimed ? (ru ? "Готово" : "Claimed") : (ru ? "Забрать" : "Claim")}</button></div>;
-    })}
     <h3>{ru ? "Тап-спринт" : "Tap sprint"}</h3>
     <div className="mf-row"><div><strong>{ru ? "30 тапов за 20 секунд" : "30 taps in 20 seconds"}</strong>
       <small>{features.challenge ? features.challenge.taps + " / 30 · " + Math.max(0, Math.ceil((features.challenge.ends - Date.now()) / 1000)) + "s" : "+0.025 MOON"}</small></div>
@@ -149,6 +140,28 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
     <h3>{ru ? "Коллекция эффектов" : "Skin collection"}</h3>
     {skins.map(([key, title, goal]) => <div className="mf-row" key={key}><strong>{title}</strong><button disabled={p.total < goal || p.skin === key} onClick={() => setProgress(old => ({ ...old, skin: key }))}>{p.skin === key ? (ru ? "Выбрано" : "Equipped") : p.total < goal ? goal + " taps" : (ru ? "Выбрать" : "Equip")}</button></div>)}
     <button className="mf-share" onClick={() => void shareCard()}>{ru ? "Поделиться карточкой игрока" : "Share player card"}</button>
+    <div className="mf-daily-section">
+      <div className="mf-daily-heading"><div><span className="section-label">{ru ? "КАЖДЫЙ ДЕНЬ" : "DAILY RESET"}</span>
+        <h3>{ru ? "Ежедневные задания" : "Daily missions"}</h3></div>
+        <small>{ru ? "Сброс в 00:00 UTC" : "Resets at 00:00 UTC"}</small>
+      </div>
+      {tasks.map((t, index) => {
+        const claimed = p.claimed.includes(t.id);
+        const ready = t.value >= t.goal;
+        const percent = Math.min(100, t.value / t.goal * 100);
+        return <div className={`mf-daily-card ${ready ? "is-ready" : ""}`} key={t.id}>
+          <span className="mf-daily-icon" aria-hidden="true">{["◈", "◇", "✧"][index]}</span>
+          <div className="mf-daily-info"><strong>{t.title}</strong>
+            <small>+{(t.reward / 1000).toFixed(3)} MOON · {Math.min(t.value, t.goal)} / {t.goal}</small>
+            <div className="mf-daily-track" role="progressbar" aria-label={t.title} aria-valuenow={Math.min(t.value, t.goal)} aria-valuemin={0} aria-valuemax={t.goal}><i style={{ width: percent + "%" }} /></div>
+          </div>
+          <button disabled={claimed || !ready} onClick={() => {
+            if (claimed || !ready) return;
+            setProgress(old => ({ ...old, claimed: [...old.claimed, t.id] })); reward(t.reward);
+          }}>{claimed ? (ru ? "Готово" : "Claimed") : ready ? (ru ? "Забрать" : "Claim") : (ru ? "В процессе" : "In progress")}</button>
+        </div>;
+      })}
+    </div>
   </div>;
 }
 
