@@ -77,17 +77,6 @@
         isUser?: boolean;
       };
       
-      const leaderboardSeed: LeaderboardEntry[] = [
-        { name: "LUNAR WOLF", points: 8420 },
-        { name: "NOVA SEEKER", points: 6240 },
-        { name: "VOID WALKER", points: 4875 },
-        { name: "ASTRA PRIME", points: 3510 },
-        { name: "ORBITAL MIND", points: 2240 },
-        { name: "DARK COMET", points: 1180 },
-        { name: "STAR FORGER", points: 640 },
-        { name: "PHANTOM MOON", points: 230 },
-      ];
-      
       type SaveData = {
         points: number;
         energy: number;
@@ -585,9 +574,9 @@
               const rows = await response.json();
               setRemoteLeaderboard(
                 rows.map((row: { telegram_id: string; username: string; points: number }) => ({
-                  name: row.username || "MOONIX EXPLORER",
+                  name: row.username || `Player #${row.telegram_id}`,
                   points: Number(row.points) || 0,
-                  isUser: row.telegram_id === player.id,
+                  isUser: String(row.telegram_id) === player.id,
                 }))
               );
             } catch {
@@ -803,11 +792,7 @@
         const nextAutoClickCost = autoClickCosts[autoClickLevel] ?? null;
         const leaderboardSource = remoteLeaderboard.length > 0
           ? remoteLeaderboard
-          : [...leaderboardSeed, {
-          name: "MOONIX EXPLORER",
-          points,
-          isUser: true,
-        }];
+          : [{ name: player.username, points, isUser: true }];
         const leaderboard = [...leaderboardSource]
           .sort((a, b) => b.points - a.points)
           .map((entry, index) => ({ ...entry, rank: index + 1 }));
@@ -1276,7 +1261,7 @@
                       </span>
                       <div className="leaderboard-player">
                         <strong>{entry.name}</strong>
-                        <small>{entry.isUser ? "YOU · MOONIX EXPLORER" : "MOONIX EXPLORER"}</small>
+                        <small>{entry.isUser ? "YOU" : "PLAYER"}</small>
                       </div>
                       <span className="leaderboard-score">{formatMP(entry.points)} MOON</span>
                     </div>
