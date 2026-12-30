@@ -26,6 +26,8 @@
               };
               ready: () => void;
               expand: () => void;
+              openInvoice: (url: string, callback?: (status: "paid" | "cancelled" | "failed" | "pending") => void) => void;
+              initData?: string;
             };
           };
         }
@@ -221,7 +223,7 @@
         const [evolution, setEvolution] = useState(saved.evolution);
       
         const [activeTab, setActiveTab] = useState("HOME");
-     const [language, setLanguage] = useState<"EN" | "RU">("EN");
+     const [language] = useState<"EN" | "RU">("EN");
      const tr = (en: string, ru: string) => (language === "RU" ? ru : en);
         const [notice, setNotice] = useState("");
         const [soundEnabled, setSoundEnabled] = useState(() => {
