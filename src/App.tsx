@@ -12,7 +12,7 @@
         interface Window {
           tads?: {
             ads?: {
-              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
+              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
             };
           };
           Telegram?: {
