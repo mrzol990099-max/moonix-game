@@ -778,6 +778,7 @@
      -webkit-user-select: none;
      -webkit-user-drag: none;
      filter:
+       var(--coin-skin, brightness(1))
        drop-shadow(0 12px 20px rgba(0, 0, 0, 0.38))
        drop-shadow(0 0 22px rgba(174, 121, 255, 0.15));
    }
@@ -2088,7 +2089,7 @@
    .coin:active .coin-art,
    .coin:active .coin-edge {
      transform: scale(0.92) rotate(-4deg) rotateY(14deg);
-     filter: brightness(1.2) drop-shadow(0 0 24px rgba(202, 158, 255, 0.6));
+     filter: var(--coin-skin, brightness(1)) brightness(1.2) drop-shadow(0 0 24px rgba(202, 158, 255, 0.6));
    }
    
    .coin:focus-visible {
