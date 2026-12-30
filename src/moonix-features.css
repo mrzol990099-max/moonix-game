@@ -6,10 +6,10 @@
 
 .mf-share{margin-top:14px;width:100%}
 .mf-combo{position:absolute;top:8%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#ffd676;font-weight:bold}
-.mf-skin-ice .coin-art{filter:hue-rotate(55deg) saturate(1.25)}
-.mf-skin-sunset .coin-art{filter:hue-rotate(285deg) saturate(1.4)}
-.mf-skin-violet .coin-art{filter:hue-rotate(310deg) saturate(1.7) drop-shadow(0 0 12px #b64aff)}
-.mf-skin-solar .coin-art{filter:sepia(.65) saturate(2) drop-shadow(0 0 14px #ffae39)}
+.mf-skin-ice{--coin-skin:hue-rotate(55deg) saturate(1.25)}
+.mf-skin-sunset{--coin-skin:hue-rotate(285deg) saturate(1.4)}
+.mf-skin-violet{--coin-skin:hue-rotate(310deg) saturate(1.7) drop-shadow(0 0 12px #b64aff)}
+.mf-skin-solar{--coin-skin:sepia(.65) saturate(2) drop-shadow(0 0 14px #ffae39)}
 .moonix-features details{padding:8px 0;color:#ded1ff}
 .moonix-features summary{cursor:pointer;font-weight:600}
 
