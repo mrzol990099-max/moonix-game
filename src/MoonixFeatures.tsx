@@ -171,12 +171,13 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   </div>;
 }
 
-export function SeasonPage({ features, ru, reward }: {
-  features: Features; ru: boolean; reward: (amount: number) => void;
+export function SeasonPage({ features, ru, reward, premium = false }: {
+  features: Features; ru: boolean; reward: (amount: number) => void; premium?: boolean;
 }) {
   const { progress: p, setProgress } = features;
-  const tiers = [{ goal: 100, amount: 30 }, { goal: 500, amount: 80 }, { goal: 1500, amount: 200 }];
+  const tiers = [{ goal: 100, amount: 30 }, { goal: 500, amount: 80 }, { goal: 1500, amount: 200 }, ...(premium ? [{ goal: 2500, amount: 250 }] : [])];
   const taps = p.weekTaps || 0;
+  const maxGoal = premium ? 2500 : 1500;
   const claim = (goal: number, amount: number) => {
     if (taps < goal || p.seasonClaims?.includes(String(goal))) return;
     setProgress(old => ({ ...old, seasonClaims: [...(old.seasonClaims || []), String(goal)] }));
@@ -191,8 +192,8 @@ export function SeasonPage({ features, ru, reward }: {
         <p>{ru ? "Нажимай на монету. За каждые этапы получай MOON." : "Tap the coin to unlock MOON rewards at each milestone."}</p></div>
     </div>
     <div className="mf-season-progress">
-      <div><strong>{ru ? "Твой прогресс" : "Your progress"}</strong><span>{Math.min(taps, 1500)} / 1500</span></div>
-      <div className="mf-season-track" role="progressbar" aria-label={ru ? "Тапы за неделю" : "Weekly taps"} aria-valuenow={Math.min(taps, 1500)} aria-valuemin={0} aria-valuemax={1500}><i style={{ width: Math.min(100, taps / 15) + "%" }} /></div>
+      <div><strong>{ru ? "Твой прогресс" : "Your progress"}</strong><span>{Math.min(taps, maxGoal)} / {maxGoal}</span></div>
+      <div className="mf-season-track" role="progressbar" aria-label={ru ? "Тапы за неделю" : "Weekly taps"} aria-valuenow={Math.min(taps, maxGoal)} aria-valuemin={0} aria-valuemax={maxGoal}><i style={{ width: Math.min(100, taps / maxGoal * 100) + "%" }} /></div>
       <small>{ru ? "Сброс каждый понедельник в 00:00 UTC" : "Resets every Monday at 00:00 UTC"}</small>
     </div>
     <h3 className="mf-season-heading">{ru ? "Награды сезона" : "Season rewards"}</h3>
