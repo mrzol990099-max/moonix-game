@@ -14,6 +14,11 @@ export default async function handler(req: Request, res: Response) {
     const user = token && body?.initData ? validateTelegramInitData(body.initData, token) : null;
     if (!user) { res.status(401).json({ error: "Telegram authentication required" }); return; }
     const id = String(user.id);
+    if (body.action === "weekly") {
+      const r = await fetch(`${config.url}/rest/v1/rpc/get_moonix_weekly`, { method: "POST", headers, body: "{}" });
+      if (!r.ok) throw new Error(`Weekly leaderboard error ${r.status}`);
+      res.status(200).json(await r.json()); return;
+    }
     if (body.action === "leaderboard") {
       const r = await fetch(`${config.url}/rest/v1/players?select=telegram_id,username,points&order=points.desc&limit=50`, { headers });
       if (!r.ok) throw new Error(`Leaderboard database error ${r.status}`);
