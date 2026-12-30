@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import "./moon-pass.css";
 
 type PassStatus = { expires_at: string | null; last_claim: string | null };
 export function useMoonPass() {
@@ -24,9 +25,10 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
     if (!app?.initData || !app.openInvoice) { setNotice(ru ? "Открой игру в Telegram" : "Open in Telegram"); return; }
     setBusy(true); setNotice("");
     try {
-      const r = await fetch("/api/stars", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: "moon_pass", initData: app.initData }) });
-      const data = await r.json() as { invoiceUrl?: string };
-      if (!r.ok || !data.invoiceUrl) throw new Error();
+      setNotice(ru ? "Открываем оплату…" : "Opening payment…");
+      const r = await fetch("/api/stars", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: "moon_pass", initData: app.initData }), signal: AbortSignal.timeout(15000) });
+      const data = await r.json() as { invoiceUrl?: string; error?: string };
+      if (!r.ok || !data.invoiceUrl) throw new Error(r.status === 503 ? "setup" : "invoice");
       app.openInvoice(data.invoiceUrl, async result => {
         if (result === "paid" || result === "pending") {
           setNotice(ru ? "Проверяем оплату…" : "Verifying payment…");
@@ -35,7 +37,12 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
         }
         setBusy(false);
       });
-    } catch { setBusy(false); setNotice(ru ? "Не удалось открыть оплату" : "Could not open payment"); }
+    } catch (error) {
+      setBusy(false);
+      setNotice(error instanceof Error && error.message === "setup"
+        ? (ru ? "Pass ещё настраивается в базе данных." : "Pass database setup is pending.")
+        : (ru ? "Оплата не открылась. Попробуй ещё раз." : "Could not open payment. Please try again."));
+    }
   }
   async function claim() {
     setBusy(true);
@@ -47,11 +54,16 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
     } catch { setNotice(ru ? "Не удалось получить награду" : "Could not claim reward"); }
     setBusy(false);
   }
-  return <div className="mf-season-progress"><div><strong>MOONIX PASS</strong><span>99 ⭐ / 15 {ru ? "дней" : "days"}</span></div>
-    <p>{ru ? "+10% за тап · ежедневный бонус · особая монета · без рекламы" : "+10% per tap · daily bonus · exclusive coin · no ads"}</p>
+  const benefits = ru ? ["Бонус к каждому тапу", "Ежедневная награда", "Особая монета", "Без рекламы", "Доп. награда сезона"] : ["Tap bonus", "Daily reward", "Exclusive coin", "No ads", "Extra season reward"];
+  return <section className="moon-pass-card">
+    <div className="moon-pass-top"><div className="moon-pass-emblem" aria-hidden="true">♛</div>
+      <div><span className="moon-pass-kicker">MOONIX PREMIUM</span><h2>Moonix Pass</h2></div></div>
+    <p className="moon-pass-description">{ru ? "Открой премиум-преимущества на 15 дней." : "Unlock premium benefits for 15 days."}</p>
+    <div className="moon-pass-benefits">{benefits.map(item => <span key={item}><i>✦</i>{item}</span>)}</div>
+    <div className="moon-pass-price"><strong>⭐ 99</strong><span>{ru ? "15 дней · разовая покупка" : "15 days · one-time purchase"}</span></div>
     {pass.active && <small>{ru ? "Активен до" : "Active until"} {new Date(pass.status.expires_at!).toLocaleString()}</small>}
-    <button type="button" disabled={busy} onClick={() => void buy()}>{pass.active ? (ru ? "Продлить · 99 ⭐" : "Extend · 99 ⭐") : (ru ? "Купить · 99 ⭐" : "Buy · 99 ⭐")}</button>
+    <button className="moon-pass-buy" type="button" disabled={busy} onClick={() => void buy()}>{busy ? (ru ? "Подожди…" : "Please wait…") : pass.active ? (ru ? "Продлить Pass" : "Extend Pass") : (ru ? "Купить Pass" : "Buy Pass")}</button>
     {pass.active && <button type="button" disabled={busy || claimed} onClick={() => void claim()}>{claimed ? (ru ? "Получено сегодня" : "Claimed today") : (ru ? "Забрать 0.100 MOON" : "Claim 0.100 MOON")}</button>}
     {notice && <small role="status">{notice}</small>}
-  </div>;
+  </section>;
 }
