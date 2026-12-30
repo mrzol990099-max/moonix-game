@@ -243,7 +243,8 @@
         const masterGainRef = useRef<GainNode | null>(null);
         const musicTimerRef = useRef<number | null>(null);
       const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
-      const [rewardedReady, setRewardedReady] = useState(false);\n      const [adRetry, setAdRetry] = useState(0);
+      const [rewardedReady, setRewardedReady] = useState(false);
+      const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
         try {
           const stored = JSON.parse(localStorage.getItem(REWARDED_USAGE_KEY) || "[]");
