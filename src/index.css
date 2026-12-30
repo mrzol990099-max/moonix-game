@@ -1649,3 +1649,6 @@ footer {
   }
 }
 
+
+html, body, .moonix-app { touch-action: pan-x pan-y; }
+.coin { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
