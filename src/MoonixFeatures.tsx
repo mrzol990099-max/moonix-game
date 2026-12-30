@@ -107,9 +107,9 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
   return <div className="moonix-features">
     <details><summary>{ru ? "Как играть" : "How to play"}</summary><p>{ru ? "Нажимай на монету, улучшай тап и автокликер. Быстрые серии дают бонус. Забирай награды здесь." : "Tap the coin, upgrade taps and the auto miner. Fast streaks earn a bonus. Claim rewards here."}</p></details>
     <h3>{ru ? "Тап-спринт" : "Tap sprint"}</h3>
-    <div className="mf-row"><div><strong>{ru ? "30 тапов за 20 секунд" : "30 taps in 20 seconds"}</strong>
+    <div className="mf-row earn-task-card"><div><strong>{ru ? "30 тапов за 20 секунд" : "30 taps in 20 seconds"}</strong>
       <small>{features.challenge ? features.challenge.taps + " / 30 · " + Math.max(0, Math.ceil((features.challenge.ends - Date.now()) / 1000)) + "s" : "+0.025 MOON"}</small></div>
-      <button disabled={p.claimed.includes("sprint")} onClick={() => {
+      <button className="earn-task-button earn-task-link" disabled={p.claimed.includes("sprint")} onClick={() => {
         if (p.claimed.includes("sprint")) return;
         if (features.challenge && features.challenge.taps >= 30) {
           setProgress(old => ({ ...old, claimed: [...old.claimed, "sprint"] }));
@@ -118,9 +118,9 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
       }}>{p.claimed.includes("sprint") ? (ru ? "Получено" : "Claimed") : features.challenge?.taps === 30 ? (ru ? "Забрать" : "Claim") : features.challenge ? (ru ? "Тапай!" : "Tap now!") : (ru ? "Старт" : "Start")}</button>
     </div>
     <h3>{ru ? "Вход каждый день" : "Daily check-in"}</h3>
-    <div className="mf-row"><div><strong>{ru ? "Серия входов" : "Login streak"} · {p.loginStreak || 1}</strong>
+    <div className="mf-row earn-task-card"><div><strong>{ru ? "Серия входов" : "Login streak"} · {p.loginStreak || 1}</strong>
       <small>+{((Math.min(p.loginStreak || 1, 7) * 10) / 1000).toFixed(3)} MOON</small></div>
-      <button disabled={p.loginClaimDay === today()} onClick={() => {
+      <button className="earn-task-button earn-task-link" disabled={p.loginClaimDay === today()} onClick={() => {
         if (p.loginClaimDay === today()) return;
         setProgress(old => ({ ...old, loginClaimDay: today() }));
         reward(Math.min(p.loginStreak || 1, 7) * 10);
@@ -131,15 +131,15 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
       const key = String(index);
       const claimed = p.achievementClaims?.includes(key);
       const amount = (index + 1) * 20;
-      return <div className="mf-row" key={title}><div><strong>{unlocked ? "🏆" : "🔒"} {title}</strong><small>+{(amount / 1000).toFixed(3)} MOON</small></div>
-        <button disabled={!unlocked || claimed} onClick={() => {
+      return <div className="mf-row earn-task-card" key={title}><div><strong>{unlocked ? "🏆" : "🔒"} {title}</strong><small>+{(amount / 1000).toFixed(3)} MOON</small></div>
+        <button className="earn-task-button earn-task-link" disabled={!unlocked || claimed} onClick={() => {
           if (!unlocked || claimed) return;
           setProgress(old => ({ ...old, achievementClaims: [...(old.achievementClaims || []), key] })); reward(amount);
         }}>{claimed ? (ru ? "Получено" : "Claimed") : (ru ? "Забрать" : "Claim")}</button></div>;
     })}
     <h3>{ru ? "Коллекция эффектов" : "Skin collection"}</h3>
-    {skins.map(([key, title, goal]) => <div className="mf-row" key={key}><strong>{title}</strong><button disabled={p.total < goal || p.skin === key} onClick={() => setProgress(old => ({ ...old, skin: key }))}>{p.skin === key ? (ru ? "Выбрано" : "Equipped") : p.total < goal ? goal + " taps" : (ru ? "Выбрать" : "Equip")}</button></div>)}
-    <button className="mf-share" onClick={() => void shareCard()}>{ru ? "Поделиться карточкой игрока" : "Share player card"}</button>
+    {skins.map(([key, title, goal]) => <div className="mf-row earn-task-card" key={key}><strong>{title}</strong><button className="earn-task-button earn-task-link" disabled={p.total < goal || p.skin === key} onClick={() => setProgress(old => ({ ...old, skin: key }))}>{p.skin === key ? (ru ? "Выбрано" : "Equipped") : p.total < goal ? goal + " taps" : (ru ? "Выбрать" : "Equip")}</button></div>)}
+    <button className="earn-task-button earn-task-link mf-share" onClick={() => void shareCard()}>{ru ? "Поделиться карточкой игрока" : "Share player card"}</button>
     <div className="mf-daily-section">
       <div className="mf-daily-heading"><div><span className="section-label">{ru ? "КАЖДЫЙ ДЕНЬ" : "DAILY RESET"}</span>
         <h3>{ru ? "Ежедневные задания" : "Daily missions"}</h3></div>
@@ -149,13 +149,13 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
         const claimed = p.claimed.includes(t.id);
         const ready = t.value >= t.goal;
         const percent = Math.min(100, t.value / t.goal * 100);
-        return <div className={`mf-daily-card ${ready ? "is-ready" : ""}`} key={t.id}>
-          <span className="mf-daily-icon" aria-hidden="true">{["◈", "◇", "✧"][index]}</span>
-          <div className="mf-daily-info"><strong>{t.title}</strong>
-            <small>+{(t.reward / 1000).toFixed(3)} MOON · {Math.min(t.value, t.goal)} / {t.goal}</small>
+        return <div className={`earn-task-card ${ready ? "is-ready" : ""}`} key={t.id}>
+          <span className="earn-task-icon" aria-hidden="true">{["◈", "◇", "✧"][index]}</span>
+          <div className="earn-task-info"><div className="earn-task-title-row"><strong>{t.title}</strong><span>+{(t.reward / 1000).toFixed(3)} MOON</span></div>
+            <p>{Math.min(t.value, t.goal)} / {t.goal}</p>
             <div className="mf-daily-track" role="progressbar" aria-label={t.title} aria-valuenow={Math.min(t.value, t.goal)} aria-valuemin={0} aria-valuemax={t.goal}><i style={{ width: percent + "%" }} /></div>
           </div>
-          <button disabled={claimed || !ready} onClick={() => {
+          <button className={`earn-task-button ${ready && !claimed ? "earn-task-link" : ""}`} disabled={claimed || !ready} onClick={() => {
             if (claimed || !ready) return;
             setProgress(old => ({ ...old, claimed: [...old.claimed, t.id] })); reward(t.reward);
           }}>{claimed ? (ru ? "Готово" : "Claimed") : ready ? (ru ? "Забрать" : "Claim") : (ru ? "В процессе" : "In progress")}</button>
