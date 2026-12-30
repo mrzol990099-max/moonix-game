@@ -1,0 +1,10 @@
+.moonix-features{margin:16px 0;padding:16px;border:1px solid #634d9d;border-radius:16px;background:#19132b;color:#f4edff}
+.moonix-features h3{margin:14px 0 8px;font-size:1.1rem;color:#cfbaff}
+.mf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff18}
+.mf-row small{display:block;color:#c5b7e5}
+.moonix-features button{border:1px solid #9275df;border-radius:10px;background:#573b9d;color:white;padding:8px 12px;cursor:pointer}
+.moonix-features button:disabled{opacity:.55;cursor:default}
+.mf-share{margin-top:14px;width:100%}
+.mf-combo{position:absolute;top:8%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#ffd676;font-weight:bold}
+.mf-skin-ice .coin-art{filter:hue-rotate(55deg) saturate(1.25)}
+.mf-skin-sunset .coin-art{filter:hue-rotate(285deg) saturate(1.4)}
