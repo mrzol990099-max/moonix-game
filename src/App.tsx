@@ -447,7 +447,7 @@
             window.tads.ads.init({
               placement: TADS_REWARDED_WIDGET_ID,
               type: "FULLSCREEN_REWARDED",
-              onShowReward: () => {
+              onClickReward: () => {
                 if (!cancelled && rewardedUsage.length < REWARDED_LIMIT) {
                   const now = Date.now();
                   setRewardedUsage((current) => {
@@ -460,11 +460,13 @@
                 }
               },
               onAdsNotFound: () => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); },
-            }).then((controller) => {
+            }).then(async (controller) => {
+              if (cancelled) return;
+              await controller.loadAd();
               if (cancelled) return;
               rewardedControllerRef.current = controller;
               setRewardedReady(true);
-            }).catch(() => setRewardedReady(false));
+            }).catch(() => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); });
           }, 250);
     
           return () => {
@@ -472,7 +474,7 @@
             rewardedControllerRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab]);
+        }, [activeTab, adRetry, rewardedUsage.length]);
     
         const watchRewardedAd = () => {
           if (!rewardedControllerRef.current) {
