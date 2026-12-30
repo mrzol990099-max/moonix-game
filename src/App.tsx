@@ -1,3 +1,5 @@
+import { useMoonixFeatures, MoonixFeatures, WeeklyRank } from "./MoonixFeatures";
+import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
       import "./App.css";
       
@@ -221,6 +223,7 @@
         const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
         const [referralCopied, setReferralCopied] = useState(false);
         const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
+        const features = useMoonixFeatures(player.id);
         const coinAreaRef = useRef<HTMLElement | null>(null);
         const floatingGainIdRef = useRef(0);
         const audioContextRef = useRef<AudioContext | null>(null);
@@ -686,7 +689,8 @@
             setFloatingGains((current) => [...current, gain]);
           }
           playTapSound();
-          setPoints((current) => current + tapPower);
+          const bonus = features.tapFeature();
+          setPoints((current) => current + tapPower + bonus);
           setEnergy((current) => current - 1);
           setNotice(`+${formatMP(tapPower)} MOON`);
         };
@@ -863,7 +867,7 @@
         }
       
         return (
-          <main className={`moonix-app evolution-${evolution}`}>
+          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}`}>
             <div className="cosmic-background" />
             <div className="background-vignette" />
             <div className="background-stars" />
@@ -958,6 +962,7 @@
                     )}
                   </button>
       
+                  {features.combo >= 2 && <div className="mf-combo">🔥 COMBO ×{features.combo}</div>}
                   <div className="tap-feedback-layer" aria-hidden="true">
                     {floatingGains.map((gain) => (
                       <span
@@ -1123,6 +1128,7 @@
                 <span className="section-label">{tr("GROW YOUR BALANCE", "УВЕЛИЧИВАЙ БАЛАНС")}</span>
                 <h2>{tr("MOONIX EARN", "ЗАРАБОТОК MOONIX")}</h2>
       
+                <MoonixFeatures features={features} evolution={evolution} name={player.username} points={points} rank={userRank} reward={amount => setPoints(p => p + amount)} ru={language === "RU"} />
                 <div className="earn-summary-card">
                   <div className="earn-summary-orbit">
                     <span className="earn-summary-core">M</span>
@@ -1216,6 +1222,7 @@
                 <span className="section-label">{tr("MOONIX COMMUNITY", "СООБЩЕСТВО MOONIX")}</span>
                 <h2>{tr("LEADERBOARD", "ТАБЛИЦА ЛИДЕРОВ")}</h2>
       
+                <WeeklyRank ru={language === "RU"} />
                 <div className="rank-summary">
                   <div className="rank-summary-icon">♛</div>
                   <div>
