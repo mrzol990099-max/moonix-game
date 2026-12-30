@@ -6,7 +6,7 @@ import {
   type ProductId,
 } from "./_shared.js";
 
-export default async function handler(
+export async function POST(
   request: Request
 ): Promise<Response> {
   if (request.method !== "POST") {
