@@ -123,6 +123,17 @@ export default async function handler(
   const command = messageText.split(/\s+/)[0].split("@")[0];
 
   const appUrl = process.env.MOONIX_APP_URL || "https://moonix-game.vercel.app";
+  if (command === "/start") {
+    const webhookUrl = new URL("/api/telegram", appUrl);
+    if (webhookUrl.protocol === "https:") {
+      const configured = await telegramApi(botToken, "setWebhook", {
+        url: webhookUrl.href,
+        secret_token: webhookSecret,
+        allowed_updates: ["message", "callback_query", "pre_checkout_query"]
+      });
+      if (!configured) console.error("Could not configure Telegram callback delivery");
+    }
+  }
   const callback = update.callback_query;
   const action = callback?.data || ({ "/daily": "daily", "/referral": "referrals", "/profile": "profile", "/help": "help" } as Record<string,string>)[command];
   if (callback) {
