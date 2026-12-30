@@ -696,7 +696,7 @@ import "./moonix-features.css";
           const bonus = features.tapFeature();
           setPoints((current) => current + tapPower + bonus);
           setEnergy((current) => current - 1);
-          setNotice(`+${formatMP(tapPower)} MOON`);
+          setNotice(`+${formatMP(tapPower + bonus)} MOON${bonus ? ` · COMBO +${formatMP(bonus)}` : ""}`);
         };
       
         const buyTapUpgrade = () => {
