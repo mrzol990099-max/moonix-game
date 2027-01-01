@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import "./moon-pass.css";
 
-type PassStatus = { expires_at: string | null; last_claim: string | null };
+type CoinSkin = "classic" | "aurora" | "nebula";
+type PassStatus = { expires_at: string | null; last_claim: string | null; equipped_coin?: CoinSkin };
 export function useMoonPass() {
   const [status, setStatus] = useState<PassStatus>({ expires_at: null, last_claim: null });
-  const [skinEnabled, setSkinEnabled] = useState(() => localStorage.getItem("moonix-pass-skin") !== "off");
-  const equipSkin = (enabled: boolean) => { setSkinEnabled(enabled); localStorage.setItem("moonix-pass-skin", enabled ? "on" : "off"); };
+  const equippedCoin = status.equipped_coin ?? "classic";
+  const skinEnabled = equippedCoin === "aurora";
+  const equipCoin = async (coin: CoinSkin) => {
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData) return false;
+    try {
+      const r = await fetch("/api/pass", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData, action: "equip", coin }) });
+      if (!r.ok) return false;
+      setStatus(old => ({ ...old, equipped_coin: coin }));
+      return true;
+    } catch { return false; }
+  };
+  const equipSkin = (enabled: boolean) => { void equipCoin(enabled ? "aurora" : "classic").then(ok => { if (!ok) window.alert("Could not equip skin / Не удалось сменить скин"); }); };
   const initData = window.Telegram?.WebApp?.initData;
   const request = useCallback(async (action: "status" | "claim") => {
     if (!initData) throw new Error("Telegram required");
@@ -15,7 +27,7 @@ export function useMoonPass() {
   }, [initData]);
   const refresh = useCallback(async () => { try { setStatus(await request("status")); } catch { /* unavailable */ } }, [request]);
   useEffect(() => { void refresh(); const timer = window.setInterval(refresh, 60000); return () => window.clearInterval(timer); }, [refresh]);
-  return { status, active: Boolean(status.expires_at && Date.parse(status.expires_at) > Date.now()), request, refresh, skinEnabled, equipSkin };
+  return { status, active: Boolean(status.expires_at && Date.parse(status.expires_at) > Date.now()), request, refresh, skinEnabled, equipSkin, equippedCoin, equipCoin };
 }
 
 export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof useMoonPass>; ru: boolean; setBalance: (n: number) => void }) {
