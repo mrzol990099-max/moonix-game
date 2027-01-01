@@ -1,0 +1,27 @@
+.tads-home-banner[hidden] { display: none; }
+.tads-home-banner {
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px solid #9577bf38;
+  border-radius: 16px;
+  background: #21173280;
+}
+.tads-home-banner small {
+  display: block;
+  margin: 0 0 7px 3px;
+  color: #ab9bbd;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.energy-ad-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #9c79e166;
+  border-radius: 12px;
+  background: #6945a544;
+  color: #e5d6ff;
+  font-weight: 700;
+}
+.energy-ad-button:disabled { opacity: .55; }
