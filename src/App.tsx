@@ -225,9 +225,9 @@ import "./moonix-features.css";
         const [notice, setNotice] = useState("");
         const [soundEnabled, setSoundEnabled] = useState(() => {
           try {
-            return localStorage.getItem(SOUND_PREF_KEY) === "true";
+            return localStorage.getItem(SOUND_PREF_KEY) !== "false";
           } catch {
-            return false;
+            return true;
           }
         });
         const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
@@ -263,9 +263,11 @@ import "./moonix-features.css";
         const ensureAudioContext = () => {
           let context = audioContextRef.current;
           if (!context || context.state === "closed") {
-            context = new AudioContext();
+            const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (!AudioContextClass) throw new Error("Audio is unavailable");
+            context = new AudioContextClass();
             const master = context.createGain();
-            master.gain.value = soundEnabled ? 0.24 : 0.0001;
+            master.gain.value = soundEnabled ? 0.65 : 0.0001;
             master.connect(context.destination);
             audioContextRef.current = context;
             masterGainRef.current = master;
@@ -324,6 +326,33 @@ import "./moonix-features.css";
           musicTimerRef.current = window.setInterval(() => playAmbientStep(context, step++), 1100);
         };
       
+        useEffect(() => {
+          if (!soundEnabled) return;
+          const unlock = () => {
+            try {
+              const context = ensureAudioContext();
+              if (context.state !== "running") void context.resume().catch(() => undefined);
+              if (musicTimerRef.current === null) startAmbientMusic(context);
+            } catch { /* Audio may be unavailable in this browser. */ }
+          };
+          const visibility = () => {
+            const context = audioContextRef.current;
+            if (document.hidden) {
+              if (musicTimerRef.current !== null) window.clearInterval(musicTimerRef.current);
+              musicTimerRef.current = null;
+              if (context?.state === "running") void context.suspend().catch(() => undefined);
+            } else if (context) unlock();
+          };
+          window.addEventListener("pointerdown", unlock);
+          window.addEventListener("keydown", unlock);
+          document.addEventListener("visibilitychange", visibility);
+          return () => {
+            window.removeEventListener("pointerdown", unlock);
+            window.removeEventListener("keydown", unlock);
+            document.removeEventListener("visibilitychange", visibility);
+          };
+        }, [soundEnabled]);
+
         const playTapSound = () => {
           if (!soundEnabled) return;
           const context = ensureAudioContext();
@@ -363,7 +392,7 @@ import "./moonix-features.css";
             const master = masterGainRef.current;
             if (master) {
               master.gain.cancelScheduledValues(context.currentTime);
-              master.gain.setTargetAtTime(0.24, context.currentTime, 0.12);
+              master.gain.setTargetAtTime(0.65, context.currentTime, 0.12);
             }
             if (context.state === "suspended") void context.resume().catch(() => undefined);
             startAmbientMusic(context);
@@ -960,6 +989,7 @@ import "./moonix-features.css";
                           alt={`Moonix coin evolution ${evolution}`} draggable={false} />
                         {(pass.status.expires_at && pass.skinEnabled || bundle.equipped) && <span className="aurora-ink" aria-hidden="true"
                           style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
+                        {bundle.equipped && <span className="nebula-stars" aria-hidden="true" style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
                         {pass.active && sparkBurst > 0 && <span key={sparkBurst} className="pass-sparks" aria-hidden="true">
                           {Array.from({ length: 12 }, (_, i) => <span key={i} style={{ transform: `rotate(${i * 30 + (sparkBurst % 3) * 8}deg)` }}><i /></span>)}
                         </span>}
