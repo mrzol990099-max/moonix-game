@@ -2,6 +2,8 @@ import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./Moo
 import { MoonPassCard, useMoonPass } from "./MoonPass";
 import { playTapEffect } from "./tapAudio";
 import { TadsHomeBanner } from "./TadsHomeBanner";
+import { SponsorHub, useSponsorChest } from "./SponsorHub";
+import { AdsGramReward } from "./AdsGramReward";
 import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -238,6 +240,7 @@ import "./moonix-features.css";
         const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
         const [referralCopied, setReferralCopied] = useState(false);
         const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
+        const chest = useSponsorChest(player.id);
         const features = useMoonixFeatures(player.id);
         const coinAreaRef = useRef<HTMLElement | null>(null);
         const floatingGainIdRef = useRef(0);
@@ -245,7 +248,7 @@ import "./moonix-features.css";
         const masterGainRef = useRef<GainNode | null>(null);
         const musicTimerRef = useRef<number | null>(null);
       const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
-        const rewardChoiceRef = useRef<"moon" | "energy" | null>(null);
+        const rewardChoiceRef = useRef<"moon" | "energy" | "chest" | null>(null);
       const [rewardedReady, setRewardedReady] = useState(false);
       const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
@@ -483,6 +486,9 @@ import "./moonix-features.css";
                   if (choice === "energy") {
                     setEnergy(maxEnergy);
                     setNotice(tr("ENERGY RESTORED", "ЭНЕРГИЯ ВОССТАНОВЛЕНА"));
+                  } else if (choice === "chest") {
+                    const amount = chest.open();
+                    if (amount) { setPoints(current => current + amount); setNotice("+" + formatMP(amount) + " MOON"); }
                   } else {
                     setPoints((current) => current + REWARDED_REWARD);
                     setNotice("+0.250 MOON");
@@ -505,9 +511,9 @@ import "./moonix-features.css";
             rewardedControllerRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab, adRetry, rewardedUsage.length, maxEnergy]);
+        }, [activeTab, adRetry, rewardedUsage.length, maxEnergy, chest.open]);
     
-        const watchRewardedAd = (choice: "moon" | "energy") => {
+        const watchRewardedAd = (choice: "moon" | "energy" | "chest") => {
           if (!rewardedControllerRef.current) {
             setNotice("AD NOT READY YET");
             return;
@@ -1182,6 +1188,9 @@ import "./moonix-features.css";
                 <span className="section-label">{tr("GROW YOUR BALANCE", "УВЕЛИЧИВАЙ БАЛАНС")}</span>
                 <h2>{tr("MOONIX EARN", "ЗАРАБОТОК MOONIX")}</h2>
       
+                <SponsorHub chest={chest} ru={language === "RU"} adReady={rewardedReady && rewardedRemaining > 0}
+                  onChest={() => watchRewardedAd("chest")} />
+                <AdsGramReward playerId={player.id} ru={language === "RU"} reward={amount => setPoints(current => current + amount)} />
                 <div className="earn-summary-card">
                   <div className="earn-summary-orbit">
                     <span className="earn-summary-core">M</span>
