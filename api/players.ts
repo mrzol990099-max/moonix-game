@@ -23,7 +23,15 @@ export default async function handler(req: Request, res: Response) {
       const r = await fetch(`${config.url}/rest/v1/players?select=telegram_id,username,points&order=points.desc&limit=50`, { headers });
       if (!r.ok) throw new Error(`Leaderboard database error ${r.status}`);
       const rows = await r.json() as Array<{ telegram_id: string; username: string; points: number }>;
-      res.status(200).json(rows.map(row => ({ name: row.username || "Player", points: Number(row.points) || 0, isUser: String(row.telegram_id) === id })));
+      const passIds = rows.map(row => String(row.telegram_id)).filter(value => /^\d+$/.test(value));
+      const passOwners = new Set<string>();
+      if (passIds.length) {
+        try {
+          const badges = await fetch(`${config.url}/rest/v1/moonix_pass?select=telegram_id&telegram_id=in.(${passIds.join(",")})`, { headers });
+          if (badges.ok) for (const row of await badges.json() as Array<{ telegram_id: string }>) passOwners.add(String(row.telegram_id));
+        } catch { /* Keep ranking available if badges cannot be loaded. */ }
+      }
+      res.status(200).json(rows.map(row => ({ name: row.username || "Player", points: Number(row.points) || 0, isUser: String(row.telegram_id) === id, passBadge: passOwners.has(String(row.telegram_id)) })));
       return;
     }
     if (body.action === "load") {
