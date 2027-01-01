@@ -74,17 +74,30 @@
   filter: drop-shadow(0 10px 14px #08050b88);
 }
 .coin.coin-aurora:active .coin-art { transform: none; }
-.aurora-glow {
-  position: absolute;
-  inset: -7%;
-  z-index: 0;
-  border-radius: 50%;
-  pointer-events: none;
-  background: conic-gradient(from 30deg, #a58aff00, #9770ef70 18%, #69b9e666 34%, #5ed6b94d 48%, #e9ad7852 65%, #c779cc60 80%, #a58aff00);
-  mask-image: radial-gradient(circle, transparent 49%, #000 65%, transparent 75%);
-  -webkit-mask-image: radial-gradient(circle, transparent 49%, #000 65%, transparent 75%);
-  opacity: .55;
-  animation: aurora-turn 9s linear infinite;
+
+.aurora-ink {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  mask-size: contain; mask-position: center; mask-repeat: no-repeat;
+  -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat;
+  clip-path: circle(42% at 50% 50%);
+  background: linear-gradient(120deg,#e5a2ff,#6bbfff,#82f1bd,#f5cd88,#e5a2ff);
+  background-size: 300% 300%; opacity: .24; mix-blend-mode: soft-light;
+  animation: aurora-ink-flow 4s ease-in-out infinite;
+}
+@keyframes aurora-ink-flow {
+  0%,100% { background-position: 0% 30%; }
+  50% { background-position: 100% 70%; }
+}
+.pass-sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pass-sparks > span { position: absolute; inset: 0; }
+.pass-sparks i {
+  position: absolute; top: 8%; left: 50%; width: 4px; height: 4px;
+  background: #ffe4a4; border-radius: 1px; box-shadow: 0 0 7px #ffbc65;
+  animation: pass-spark-out 450ms ease-out both;
+}
+@keyframes pass-spark-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-30px) scale(.1) rotate(100deg); }
 }
 .coin-area:has(.coin-aurora) > .coin-aura,
 .coin-area:has(.coin-aurora) > .coin-orbit { opacity: 0; }
@@ -92,7 +105,24 @@
   0%, 100% { translate: 0 0; }
   50% { translate: 0 -6px; }
 }
-@keyframes aurora-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .coin.coin-aurora, .aurora-glow { animation: none; }
+.language-toggle { border: 1px solid #a98be766; border-radius: 10px; background: #60459233; color: #e3d2ff; padding: 7px 10px; font-weight: 800; cursor: pointer; }
+.pass-gold-name {
+  background: linear-gradient(105deg,#b57d30 10%,#ffe6a0 32%,#fff7d3 46%,#c89543 61%,#ffe6a0 80%,#b57d30);
+  background-size: 250% 100%; color: #f4cb70; -webkit-background-clip: text;
+  background-clip: text; -webkit-text-fill-color: transparent;
+  animation: gold-name-flow 3.5s linear infinite;
 }
+@keyframes gold-name-flow { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .coin.coin-aurora, .aurora-ink, .pass-sparks i, .pass-gold-name { animation: none; }
+}
+.bundle-emblem { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 17px; background: linear-gradient(135deg,#174b66,#54338b); border: 1px solid #8acbea88; color: #a9eaff; font-size: 34px; }
+.bundle-card { border-color: #62a9c666; }
+.bundle-frame { border-color: #78c9df !important; box-shadow: inset 0 0 0 1px #a688e677, 0 0 14px #6dbddd22; }
+.bundle-rank-mark { color: #98e6ff; font-size: 14px; }
+.coin.coin-nebula::after {
+  content: ""; position: absolute; inset: 8%; z-index: 2; border-radius: 50%;
+  border: 1px solid #a5e6ff88; box-shadow: inset 0 0 8px #a68aff55, 0 0 7px #8fdfff44;
+  pointer-events: none;
+}
+.coin.coin-nebula .aurora-ink { opacity: .32; filter: hue-rotate(80deg); }
