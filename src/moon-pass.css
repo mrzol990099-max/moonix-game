@@ -79,25 +79,32 @@
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
   mask-size: contain; mask-position: center; mask-repeat: no-repeat;
   -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat;
-  clip-path: circle(42% at 50% 50%);
-  background: linear-gradient(120deg,#e5a2ff,#6bbfff,#82f1bd,#f5cd88,#e5a2ff);
-  background-size: 300% 300%; opacity: .24; mix-blend-mode: soft-light;
+  clip-path: circle(47% at 50% 50%);
+  background: linear-gradient(120deg,#d468ff 5%,#4b96ff 25%,#4cf0bc 45%,#ffc65b 65%,#ff70c8 82%,#d468ff 100%);
+  background-size: 300% 300%; opacity: .48; mix-blend-mode: color;
   animation: aurora-ink-flow 4s ease-in-out infinite;
 }
 @keyframes aurora-ink-flow {
   0%,100% { background-position: 0% 30%; }
   50% { background-position: 100% 70%; }
 }
-.pass-sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pass-sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
 .pass-sparks > span { position: absolute; inset: 0; }
 .pass-sparks i {
-  position: absolute; top: 8%; left: 50%; width: 4px; height: 4px;
-  background: #ffe4a4; border-radius: 1px; box-shadow: 0 0 7px #ffbc65;
-  animation: pass-spark-out 450ms ease-out both;
+  position: absolute; top: 12%; left: 50%; width: 4px; height: 4px;
+  background: #fff3c6; border-radius: 50%; box-shadow: 0 0 7px 2px #ffc16e99;
+  animation: pass-spark-out 550ms cubic-bezier(.12,.7,.3,1) both;
 }
+.pass-sparks > span:nth-child(3n) i {
+  width: 3px; height: 8px; border-radius: 80%; background: #f9a3ff;
+  box-shadow: 0 0 8px #d57aff;
+  animation-duration: 420ms;
+}
+.pass-sparks > span:nth-child(3n + 1) i { animation-delay: 25ms; }
 @keyframes pass-spark-out {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(-30px) scale(.1) rotate(100deg); }
+  0% { opacity: 0; transform: translateY(0) scale(.4); }
+  15% { opacity: 1; transform: translateY(-6px) scale(1.2); }
+  100% { opacity: 0; transform: translateY(-48px) scale(.2) rotate(80deg); }
 }
 .coin-area:has(.coin-aurora) > .coin-aura,
 .coin-area:has(.coin-aurora) > .coin-orbit { opacity: 0; }
