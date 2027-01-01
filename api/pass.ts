@@ -11,6 +11,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const headers = { apikey: db.serviceKey, Authorization: `Bearer ${db.serviceKey}`, "Content-Type": "application/json" };
   try {
+    if (body.action === "bundle") {
+      const r = await fetch(`${db.url}/rest/v1/moonix_bundles?telegram_id=eq.${user.id}&select=telegram_id`, { headers });
+      if (!r.ok) throw new Error("Bundle unavailable");
+      return Response.json({ owned: (await r.json() as unknown[]).length > 0 });
+    }
     if (body.action === "claim") {
       const r = await fetch(`${db.url}/rest/v1/rpc/claim_moonix_pass`, { method: "POST", headers, body: JSON.stringify({ p_telegram_id: String(user.id) }) });
       if (!r.ok) throw new Error("Claim failed");
