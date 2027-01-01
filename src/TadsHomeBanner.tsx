@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import "./tads-home.css";
 
-// Existing TGB placement. Replace with a dedicated home widget ID when available.
-const HOME_WIDGET_ID = 13863;
+const HOME_WIDGET_ID = 14965;
 
 export function TadsHomeBanner({ ru }: { ru: boolean }) {
   const [visible, setVisible] = useState(false);
