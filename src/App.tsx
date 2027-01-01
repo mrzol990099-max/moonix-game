@@ -960,7 +960,7 @@ import "./moonix-features.css";
                         {(pass.status.expires_at && pass.skinEnabled || bundle.equipped) && <span className="aurora-ink" aria-hidden="true"
                           style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
                         {pass.active && sparkBurst > 0 && <span key={sparkBurst} className="pass-sparks" aria-hidden="true">
-                          {Array.from({ length: 8 }, (_, i) => <span key={i} style={{ transform: `rotate(${i * 45 + (sparkBurst % 3) * 8}deg)` }}><i /></span>)}
+                          {Array.from({ length: 12 }, (_, i) => <span key={i} style={{ transform: `rotate(${i * 30 + (sparkBurst % 3) * 8}deg)` }}><i /></span>)}
                         </span>}
                       </>
                     ) : (
