@@ -74,6 +74,17 @@ export async function POST(
     }
   }
 
+  if (body.product === "aurora_bundle") {
+    const db = getSupabaseConfig()!;
+    try {
+      const r = await fetch(`${db.url}/rest/v1/moonix_bundles?select=telegram_id&telegram_id=eq.${user.id}`, {
+        headers: { apikey: db.serviceKey, Authorization: `Bearer ${db.serviceKey}` }
+      });
+      if (!r.ok) throw new Error();
+      if ((await r.json() as unknown[]).length) return Response.json({ error: "Already owned" }, { status: 409 });
+    } catch { return Response.json({ error: "Bundle not configured" }, { status: 503 }); }
+  }
+
   const payload = createInvoicePayload(
     body.product,
     String(user.id),
