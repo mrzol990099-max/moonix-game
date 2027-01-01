@@ -25,3 +25,6 @@
   font-weight: 700;
 }
 .energy-ad-button:disabled { opacity: .55; }
+
+.video-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; color: #cbbbe3; font-size: 12px; }
+.video-status button { border: 1px solid #9974d966; border-radius: 9px; padding: 6px 10px; color: #eee4ff; background: #6843a344; }
