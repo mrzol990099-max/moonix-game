@@ -952,8 +952,8 @@ import "./moonix-features.css";
                       <>
                         <img className="coin-art" src={`/images/coin-${Math.min(evolution, 12)}.png`}
                           alt={`Moonix coin evolution ${evolution}`} draggable={false} />
-                        {pass.status.expires_at && pass.skinEnabled && <span className="aurora-shimmer" aria-hidden="true"
-                          style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
+                        {pass.status.expires_at && pass.skinEnabled && <span className="aurora-glow" aria-hidden="true"
+                          style={{ filter: `blur(14px) hue-rotate(${Math.max(0, evolution - 1) * 14}deg)` }} />}
                       </>
                     ) : (
                       <div className="coin-edge">
