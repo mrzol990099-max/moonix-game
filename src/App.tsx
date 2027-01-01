@@ -904,7 +904,7 @@ import "./moonix-features.css";
                   title={soundEnabled ? "Sound on" : "Sound off"}
                 >
                   <span className="sound-toggle-icon" aria-hidden="true">{soundEnabled ? "♫" : "♪"}</span>
-                  <span className="sound-toggle-label">{soundEnabled ? "SOUND ON" : "SOUND OFF"}</span>
+                  <span className="sound-toggle-label">{soundEnabled ? tr("SOUND ON", "ЗВУК ВКЛ") : tr("SOUND OFF", "ЗВУК ВЫКЛ")}</span>
                 </button>
                 <div className="level-badge">
                   <span>{tr("LEVEL", "УРОВЕНЬ")}</span>
@@ -1018,7 +1018,7 @@ import "./moonix-features.css";
                   </div>
       
                   <div className="energy-bottom">
-                    <span>ENERGY CORE LVL {energyLevel}</span>
+                    <span>{tr("ENERGY CORE LVL", "ЯДРО ЭНЕРГИИ")} {energyLevel}</span>
                     <span>{tr("+1 / 5 SEC", "+1 / 5 СЕК")}</span>
                   </div>
                 </section>
@@ -1041,8 +1041,8 @@ import "./moonix-features.css";
                     <span>{evolutions[evolution - 1].name}</span>
                     <small>
                       {nextEvolution
-                        ? `NEXT: ${nextEvolution.name}`
-                        : "FINAL EVOLUTION"}
+                        ? `${tr("NEXT", "ДАЛЕЕ")}: ${nextEvolution.name}`
+                        : tr("FINAL EVOLUTION", "ФИНАЛЬНАЯ ЭВОЛЮЦИЯ")}
                     </small>
                   </div>
                   <button
@@ -1061,7 +1061,7 @@ import "./moonix-features.css";
                     <span>Level {tapLevel} · {formatMP(tapPower)} MOON per tap</span>
                     <small>
                       {nextTapCost !== null
-                        ? `NEXT: ${formatMP(tapValues[tapLevel])} MOON PER TAP`
+                        ? `${tr("NEXT", "ДАЛЕЕ")}: ${formatMP(tapValues[tapLevel])} ${tr("MOON PER TAP", "MOON ЗА ТАП")}`
                         : "MAXIMUM POWER"}
                     </small>
                   </div>
@@ -1081,7 +1081,7 @@ import "./moonix-features.css";
                     <span>Level {autoClickLevel} · +{formatMP(autoClickPower)} MOON / 5 SEC</span>
                     <small>
                       {nextAutoClickCost !== null
-                        ? `NEXT: +${formatMP(autoClickValues[autoClickLevel + 1])} MOON / 5 SEC`
+                        ? `${tr("NEXT", "ДАЛЕЕ")}: +${formatMP(autoClickValues[autoClickLevel + 1])} MOON / 5 ${tr("SEC", "СЕК")}`
                         : "MAXIMUM AUTO POWER"}
                     </small>
                   </div>
@@ -1101,7 +1101,7 @@ import "./moonix-features.css";
                   <div className="upgrade-info">
                     <strong>{tr("ENERGY CORE", "ЯДРО ЭНЕРГИИ")}</strong>
                     <span>Level {energyLevel} · {maxEnergy} capacity</span>
-                    <small>+250 MAX ENERGY PER LEVEL</small>
+                    <small>{tr("+250 MAX ENERGY PER LEVEL", "+250 К МАКС. ЭНЕРГИИ ЗА УРОВЕНЬ")}</small>
                   </div>
                   <button
                     className="buy-button"
@@ -1131,7 +1131,7 @@ import "./moonix-features.css";
                         <small>{item.material}</small>
                       </div>
                       <span className="evolution-status">
-                        {index < evolution ? "UNLOCKED" : formatMP(item.cost) + " MOON"}
+                        {index < evolution ? tr("UNLOCKED", "ОТКРЫТО") : formatMP(item.cost) + " MOON"}
                       </span>
                     </div>
                   ))}
@@ -1169,10 +1169,10 @@ import "./moonix-features.css";
                   <div className="referral-link-box">{referralLink}</div>
                   <div className="referral-actions">
                     <button type="button" className="referral-action-button" onClick={copyReferralLink}>
-                      {referralCopied ? "COPIED" : "COPY LINK"}
+                      {referralCopied ? tr("COPIED", "СКОПИРОВАНО") : tr("COPY LINK", "КОПИРОВАТЬ")}
                     </button>
                     <button type="button" className="referral-action-button referral-action-primary" onClick={shareReferralLink}>
-                      INVITE FRIENDS
+                      {tr("INVITE FRIENDS", "ПРИГЛАСИТЬ ДРУЗЕЙ")}
                     </button>
                   </div>
                 </div>
@@ -1206,7 +1206,7 @@ import "./moonix-features.css";
                           onClick={watchRewardedAd}
                           disabled={!rewardedReady || rewardedRemaining <= 0}
                         >
-                          {rewardedReady ? `WATCH ${rewardedRemaining}/5` : "LOADING"}
+                          {rewardedReady ? `${tr("WATCH", "СМОТРЕТЬ")} ${rewardedRemaining}/5` : tr("LOADING", "ЗАГРУЗКА")}
                         </button>
                       ) : url ? (
                         <a
