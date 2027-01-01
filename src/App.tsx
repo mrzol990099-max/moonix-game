@@ -20,7 +20,7 @@ import "./moonix-features.css";
         interface Window {
           tads?: {
             ads?: {
-              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
+              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void | Promise<void> }>;
             };
           };
           Telegram?: {
@@ -247,9 +247,10 @@ import "./moonix-features.css";
         const audioContextRef = useRef<AudioContext | null>(null);
         const masterGainRef = useRef<GainNode | null>(null);
         const musicTimerRef = useRef<number | null>(null);
-      const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
+      const rewardedControllerRef = useRef<{ showAd: () => void | Promise<void> } | null>(null);
         const rewardChoiceRef = useRef<"moon" | "energy" | "chest" | null>(null);
       const [rewardedReady, setRewardedReady] = useState(false);
+      const [videoState, setVideoState] = useState<"loading" | "ready" | "unavailable" | "sdk">("loading");
       const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
         try {
@@ -456,21 +457,23 @@ import "./moonix-features.css";
           };
         }, [activeTab, rewardedUsage.length, adRetry]);
      
-         useEffect(() => {
+        useEffect(() => {
           if (activeTab !== "EARN" && activeTab !== "HOME") return;
-    
           let cancelled = false;
+          let timer = 0;
           let attempts = 0;
-    
-          const timer = window.setInterval(() => {
-            if (!window.tads?.ads) {
-              attempts += 1;
-              if (attempts >= 40) window.clearInterval(timer);
+          let noFill = false;
+          setRewardedReady(false);
+          setVideoState("loading");
+          const init = () => {
+            if (cancelled) return;
+            const ads = window.tads?.ads;
+            if (!ads) {
+              if (++attempts < 40) timer = window.setTimeout(init, 250);
+              else setVideoState("sdk");
               return;
             }
-    
-            window.clearInterval(timer);
-            window.tads.ads.init({
+            void ads.init({
               placement: TADS_REWARDED_WIDGET_ID,
               type: "FULLSCREEN_REWARDED",
               onShowReward: () => {
@@ -478,8 +481,8 @@ import "./moonix-features.css";
                 rewardChoiceRef.current = null;
                 if (choice && !cancelled && rewardedUsage.length < REWARDED_LIMIT) {
                   const now = Date.now();
-                  setRewardedUsage((current) => {
-                    const recent = [...current, now].filter((time) => now - time < REWARDED_WINDOW_MS);
+                  setRewardedUsage(current => {
+                    const recent = [...current, now].filter(time => now - time < REWARDED_WINDOW_MS);
                     localStorage.setItem(REWARDED_USAGE_KEY, JSON.stringify(recent));
                     return recent;
                   });
@@ -490,38 +493,61 @@ import "./moonix-features.css";
                     const amount = chest.open();
                     if (amount) { setPoints(current => current + amount); setNotice("+" + formatMP(amount) + " MOON"); }
                   } else {
-                    setPoints((current) => current + REWARDED_REWARD);
+                    setPoints(current => current + REWARDED_REWARD);
                     setNotice("+0.250 MOON");
                   }
                 }
               },
-              onAdsNotFound: () => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); },
-            }).then(async (controller) => {
-              if (cancelled) return;
-              await controller.loadAd();
-              if (cancelled) return;
+              onAdsNotFound: () => {
+                if (cancelled) return;
+                noFill = true;
+                rewardChoiceRef.current = null;
+                setRewardedReady(false);
+                setVideoState("unavailable");
+              },
+            }).then(controller => {
+              if (cancelled || noFill) return;
               rewardedControllerRef.current = controller;
               setRewardedReady(true);
-            }).catch(() => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); });
-          }, 250);
-    
+              setVideoState("ready");
+            }).catch(() => {
+              if (!cancelled) { setRewardedReady(false); setVideoState("sdk"); }
+            });
+          };
+          init();
           return () => {
             cancelled = true;
-            window.clearInterval(timer);
+            window.clearTimeout(timer);
             rewardedControllerRef.current = null;
+            rewardChoiceRef.current = null;
             setRewardedReady(false);
           };
         }, [activeTab, adRetry, rewardedUsage.length, maxEnergy, chest.open]);
-    
+
         const watchRewardedAd = (choice: "moon" | "energy" | "chest") => {
-          if (!rewardedControllerRef.current) {
-            setNotice("AD NOT READY YET");
-            return;
-          }
-    
+          const controller = rewardedControllerRef.current;
+          if (!controller || rewardedUsage.length >= REWARDED_LIMIT) return;
           rewardChoiceRef.current = choice;
-          rewardedControllerRef.current.showAd();
+          try {
+            const shown = controller.showAd();
+            if (shown) void shown.catch(() => {
+              rewardChoiceRef.current = null;
+              setRewardedReady(false);
+              setVideoState("unavailable");
+            });
+          } catch {
+            rewardChoiceRef.current = null;
+            setRewardedReady(false);
+            setVideoState("unavailable");
+          }
         };
+
+        const videoStatus = videoState === "ready" ? null : <div className="video-status" role="status">
+          <span>{videoState === "loading" ? tr("Loading ads…", "Загрузка рекламы…") :
+            videoState === "sdk" ? tr("TADS could not load. Check your connection.", "TADS не загрузился. Проверь соединение.") :
+            tr("No video available right now.", "Сейчас нет доступного видео.")}</span>
+          {videoState !== "loading" && <button type="button" onClick={() => setAdRetry(n => n + 1)}>{tr("Retry", "Повторить")}</button>}
+        </div>;
     
         useEffect(() => {
           const webApp = window.Telegram?.WebApp;
@@ -1060,6 +1086,7 @@ import "./moonix-features.css";
                     <span>{tr("ENERGY CORE LVL", "ЯДРО ЭНЕРГИИ")} {energyLevel}</span>
                     <span>{tr("+1 / 5 SEC", "+1 / 5 СЕК")}</span>
                   </div>
+                  {videoStatus}
                   <button className="energy-ad-button" type="button" disabled={!rewardedReady || rewardedRemaining <= 0 || energy >= maxEnergy}
                     onClick={() => watchRewardedAd("energy")}>
                     {tr("Watch ad to refill energy", "Видео за полную энергию")} · {rewardedRemaining}/{REWARDED_LIMIT}
@@ -1188,6 +1215,7 @@ import "./moonix-features.css";
                 <span className="section-label">{tr("GROW YOUR BALANCE", "УВЕЛИЧИВАЙ БАЛАНС")}</span>
                 <h2>{tr("MOONIX EARN", "ЗАРАБОТОК MOONIX")}</h2>
       
+                {videoStatus}
                 <SponsorHub chest={chest} ru={language === "RU"} adReady={rewardedReady && rewardedRemaining > 0}
                   onChest={() => watchRewardedAd("chest")} />
                 <AdsGramReward playerId={player.id} ru={language === "RU"} reward={amount => setPoints(current => current + amount)} />
