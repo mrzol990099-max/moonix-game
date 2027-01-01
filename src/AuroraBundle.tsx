@@ -1,8 +1,8 @@
+import type { useMoonPass } from "./MoonPass";
 import { useCallback, useEffect, useState } from "react";
 
-export function useAuroraBundle() {
+export function useAuroraBundle(pass: ReturnType<typeof useMoonPass>) {
   const [owned, setOwned] = useState(false);
-  const [selected, setSelected] = useState(() => localStorage.getItem("moonix-nebula-equipped") === "yes");
   const initData = window.Telegram?.WebApp?.initData;
   const refresh = useCallback(async () => {
     if (!initData) return false;
@@ -15,11 +15,8 @@ export function useAuroraBundle() {
     } catch { return false; }
   }, [initData]);
   useEffect(() => { void refresh(); }, [refresh]);
-  const equip = (value: boolean) => {
-    setSelected(value);
-    localStorage.setItem("moonix-nebula-equipped", value ? "yes" : "no");
-  };
-  return { owned, equipped: owned && selected, equip, refresh };
+  const equip = (value: boolean) => { void pass.equipCoin(value ? "nebula" : "classic"); };
+  return { owned, equipped: owned && pass.equippedCoin === "nebula", equip, refresh };
 }
 
 export function AuroraBundleCard({ bundle, ru }: { bundle: ReturnType<typeof useAuroraBundle>; ru: boolean }) {
