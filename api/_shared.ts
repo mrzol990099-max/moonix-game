@@ -4,7 +4,7 @@ export const PRODUCTS = {
   moon_pass: {
     title: "MOONIX PASS",
     description: "15 days of Moonix Pass benefits",
-    stars: 99,
+    stars: 1,
     days: 15,
     crownLevel: 0,
   },
