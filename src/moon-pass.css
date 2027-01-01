@@ -133,3 +133,13 @@
   pointer-events: none;
 }
 .coin.coin-nebula .aurora-ink { opacity: .32; filter: hue-rotate(80deg); }
+
+.rank-coin-preview {
+  position: relative; display: grid; place-items: center; flex: 0 0 40px;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: radial-gradient(circle,#563b7755,transparent 70%);
+}
+.rank-coin-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.rank-coin-aurora img { filter: hue-rotate(30deg) saturate(1.65) drop-shadow(0 0 4px #a786ff88); }
+.rank-coin-nebula img { filter: hue-rotate(110deg) saturate(1.6) drop-shadow(0 0 4px #65dfff88); }
+.leaderboard-row .leaderboard-player { min-width: 0; flex: 1; }
