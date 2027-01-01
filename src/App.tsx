@@ -81,6 +81,7 @@ import "./moonix-features.css";
         isUser?: boolean;
         passBadge?: boolean;
         bundleBadge?: boolean;
+        equippedCoin?: string;
         evolution?: number;
       };
       
@@ -203,7 +204,7 @@ import "./moonix-features.css";
       
       function App() {
         const pass = useMoonPass();
-        const bundle = useAuroraBundle();
+        const bundle = useAuroraBundle(pass);
         const [sparkBurst, setSparkBurst] = useState(0);
         const [isLoading, setIsLoading] = useState(true);
         const [loadingProgress, setLoadingProgress] = useState(0);
@@ -879,7 +880,7 @@ import "./moonix-features.css";
         }
       
         return (
-          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}${pass.status.expires_at && pass.skinEnabled ? " moon-pass-active" : ""}`}>
+          <main className={`moonix-app evolution-${evolution} mf-skin-classic${pass.status.expires_at && pass.skinEnabled ? " moon-pass-active" : ""}`}>
             <div className="cosmic-background" />
             <div className="background-vignette" />
             <div className="background-stars" />
@@ -1261,6 +1262,9 @@ import "./moonix-features.css";
                     >
                       <span className={`leaderboard-place place-${entry.rank}`}>
                         {entry.rank <= 3 ? ["♛", "②", "③"][entry.rank - 1] : entry.rank}
+                      </span>
+                      <span className={`rank-coin-preview rank-coin-${entry.isUser ? pass.equippedCoin : (entry.equippedCoin ?? "classic")}`} aria-hidden="true">
+                        <img src={`/images/coin-${Math.min(12, Math.max(1, entry.isUser ? evolution : (entry.evolution ?? 1)))}.png`} alt="" />
                       </span>
                       <div className="leaderboard-player">
                         <strong><span className={entry.passBadge || (entry.isUser && pass.status.expires_at) ? "pass-gold-name" : undefined}>{entry.name}</span> {(entry.bundleBadge || (entry.isUser && bundle.owned)) && <span className="bundle-rank-mark">✧</span>} {(entry.passBadge || (entry.isUser && pass.status.expires_at)) && <span className="rank-pass-badge" title="Moonix Pass">♛ PASS</span>}</strong>
