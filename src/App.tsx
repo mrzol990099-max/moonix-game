@@ -4,6 +4,7 @@ import { playTapEffect } from "./tapAudio";
 import { TadsHomeBanner } from "./TadsHomeBanner";
 import { SponsorHub, useSponsorChest } from "./SponsorHub";
 import { AdsGramReward } from "./AdsGramReward";
+import { TadsTest } from "./TadsTest";
 import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -20,7 +21,7 @@ import "./moonix-features.css";
         interface Window {
           tads?: {
             ads?: {
-              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void | Promise<void> }>;
+              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; debug?: boolean; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void | Promise<void> }>;
             };
           };
           Telegram?: {
@@ -250,7 +251,8 @@ import "./moonix-features.css";
       const rewardedControllerRef = useRef<{ showAd: () => void | Promise<void> } | null>(null);
         const rewardChoiceRef = useRef<"moon" | "energy" | "chest" | null>(null);
       const [rewardedReady, setRewardedReady] = useState(false);
-      const [videoState, setVideoState] = useState<"loading" | "ready" | "unavailable" | "sdk">("loading");
+      const [videoState, setVideoState] = useState<"loading" | "ready" | "unavailable" | "sdk" | "request" | "timeout">("loading");
+      const videoTimerRef = useRef<number | null>(null);
       const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
         try {
@@ -477,6 +479,11 @@ import "./moonix-features.css";
               placement: TADS_REWARDED_WIDGET_ID,
               type: "FULLSCREEN_REWARDED",
               onShowReward: () => {
+                if (cancelled) return;
+                setVideoState("ready");
+                setRewardedReady(true);
+                if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+                videoTimerRef.current = null;
                 const choice = rewardChoiceRef.current;
                 rewardChoiceRef.current = null;
                 if (choice && !cancelled && rewardedUsage.length < REWARDED_LIMIT) {
@@ -500,6 +507,8 @@ import "./moonix-features.css";
               },
               onAdsNotFound: () => {
                 if (cancelled) return;
+                if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+                videoTimerRef.current = null;
                 noFill = true;
                 rewardChoiceRef.current = null;
                 setRewardedReady(false);
@@ -518,6 +527,8 @@ import "./moonix-features.css";
           return () => {
             cancelled = true;
             window.clearTimeout(timer);
+            if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+            videoTimerRef.current = null;
             rewardedControllerRef.current = null;
             rewardChoiceRef.current = null;
             setRewardedReady(false);
@@ -528,14 +539,27 @@ import "./moonix-features.css";
           const controller = rewardedControllerRef.current;
           if (!controller || rewardedUsage.length >= REWARDED_LIMIT) return;
           rewardChoiceRef.current = choice;
+          setVideoState("request");
+          setRewardedReady(false);
+          if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+          videoTimerRef.current = window.setTimeout(() => {
+            videoTimerRef.current = null;
+            rewardChoiceRef.current = null;
+            setVideoState("timeout");
+            setRewardedReady(false);
+          }, 20000);
           try {
             const shown = controller.showAd();
             if (shown) void shown.catch(() => {
+              if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+              videoTimerRef.current = null;
               rewardChoiceRef.current = null;
               setRewardedReady(false);
               setVideoState("unavailable");
             });
           } catch {
+            if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
+            videoTimerRef.current = null;
             rewardChoiceRef.current = null;
             setRewardedReady(false);
             setVideoState("unavailable");
@@ -545,8 +569,21 @@ import "./moonix-features.css";
         const videoStatus = videoState === "ready" ? null : <div className="video-status" role="status">
           <span>{videoState === "loading" ? tr("Loading ads…", "Загрузка рекламы…") :
             videoState === "sdk" ? tr("TADS could not load. Check your connection.", "TADS не загрузился. Проверь соединение.") :
+            videoState === "request" ? tr("Requesting video…", "Запрашиваем видео…") :
+            videoState === "timeout" ? tr("TADS did not respond. Try again.", "TADS не ответил на запрос. Попробуй ещё раз.") :
             tr("No video available right now.", "Сейчас нет доступного видео.")}</span>
-          {videoState !== "loading" && <button type="button" onClick={() => setAdRetry(n => n + 1)}>{tr("Retry", "Повторить")}</button>}
+          {videoState !== "loading" && videoState !== "request" && <button type="button" onClick={() => {
+            if (!window.tads?.ads) {
+              const old = document.getElementById("moonix-tads-sdk");
+              const script = document.createElement("script");
+              script.id = "moonix-tads-sdk";
+              script.src = "https://w.tads.me/widget.js";
+              script.dataset.app = "app_sM9eIe4O41EFuSmM";
+              old?.remove();
+              document.head.appendChild(script);
+            }
+            setAdRetry(n => n + 1);
+          }}>{tr("Retry", "Повторить")}</button>}
         </div>;
     
         useEffect(() => {
@@ -1089,7 +1126,7 @@ import "./moonix-features.css";
                   {videoStatus}
                   <button className="energy-ad-button" type="button" disabled={!rewardedReady || rewardedRemaining <= 0 || energy >= maxEnergy}
                     onClick={() => watchRewardedAd("energy")}>
-                    {tr("Watch ad to refill energy", "Видео за полную энергию")} · {rewardedRemaining}/{REWARDED_LIMIT}
+                    {energy >= maxEnergy ? tr("Energy is full", "Энергия полная") : tr("Watch ad to refill energy", "Видео за полную энергию")} · {rewardedRemaining}/{REWARDED_LIMIT}
                   </button>
                 </section>
                 <TadsHomeBanner ru={language === "RU"} />
@@ -1216,6 +1253,7 @@ import "./moonix-features.css";
                 <h2>{tr("MOONIX EARN", "ЗАРАБОТОК MOONIX")}</h2>
       
                 {videoStatus}
+                <TadsTest ru={language === "RU"} />
                 <SponsorHub chest={chest} ru={language === "RU"} adReady={rewardedReady && rewardedRemaining > 0}
                   onChest={() => watchRewardedAd("chest")} />
                 <AdsGramReward playerId={player.id} ru={language === "RU"} reward={amount => setPoints(current => current + amount)} />
@@ -1377,3 +1415,14 @@ import "./moonix-features.css";
       }
       
       export default App;
+      
+     
+     
+    
+    
+   
+   
+  
+  
+ 
+ 
