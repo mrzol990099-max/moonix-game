@@ -4,6 +4,8 @@ import "./moon-pass.css";
 type PassStatus = { expires_at: string | null; last_claim: string | null };
 export function useMoonPass() {
   const [status, setStatus] = useState<PassStatus>({ expires_at: null, last_claim: null });
+  const [skinEnabled, setSkinEnabled] = useState(() => localStorage.getItem("moonix-pass-skin") !== "off");
+  const equipSkin = (enabled: boolean) => { setSkinEnabled(enabled); localStorage.setItem("moonix-pass-skin", enabled ? "on" : "off"); };
   const initData = window.Telegram?.WebApp?.initData;
   const request = useCallback(async (action: "status" | "claim") => {
     if (!initData) throw new Error("Telegram required");
@@ -13,12 +15,14 @@ export function useMoonPass() {
   }, [initData]);
   const refresh = useCallback(async () => { try { setStatus(await request("status")); } catch { /* unavailable */ } }, [request]);
   useEffect(() => { void refresh(); const timer = window.setInterval(refresh, 60000); return () => window.clearInterval(timer); }, [refresh]);
-  return { status, active: Boolean(status.expires_at && Date.parse(status.expires_at) > Date.now()), request, refresh };
+  return { status, active: Boolean(status.expires_at && Date.parse(status.expires_at) > Date.now()), request, refresh, skinEnabled, equipSkin };
 }
 
 export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof useMoonPass>; ru: boolean; setBalance: (n: number) => void }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => { if (!pass.active) return; setCelebrate(true); const timer = window.setTimeout(() => setCelebrate(false), 3000); return () => window.clearTimeout(timer); }, [pass.active]);
   const claimed = pass.status.last_claim === new Date().toISOString().slice(0, 10);
   async function buy() {
     const app = window.Telegram?.WebApp;
@@ -50,20 +54,23 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
       const data = await pass.request("claim");
       if (typeof data.balance === "number") setBalance(data.balance);
       await pass.refresh();
-      setNotice(data.balance == null ? (ru ? "Награда недоступна" : "Reward unavailable") : "+0.100 MOON");
+      setNotice(data.balance == null ? (ru ? "Награда недоступна" : "Reward unavailable") : "");
     } catch { setNotice(ru ? "Не удалось получить награду" : "Could not claim reward"); }
     setBusy(false);
   }
   const benefits = ru ? ["Бонус к каждому тапу", "Ежедневная награда", "Особая монета", "Без рекламы", "Доп. награда сезона"] : ["Tap bonus", "Daily reward", "Exclusive coin", "No ads", "Extra season reward"];
-  return <section className="moon-pass-card">
+  return <section className={`moon-pass-card${pass.active ? " is-active" : ""}${celebrate ? " pass-celebrate" : ""}`}>
     <div className="moon-pass-top"><div className="moon-pass-emblem" aria-hidden="true">♛</div>
       <div><span className="moon-pass-kicker">MOONIX PREMIUM</span><h2>Moonix Pass</h2></div></div>
     <p className="moon-pass-description">{ru ? "Открой премиум-преимущества на 15 дней." : "Unlock premium benefits for 15 days."}</p>
     <div className="moon-pass-benefits">{benefits.map(item => <span key={item}><i>✦</i>{item}</span>)}</div>
     <div className="moon-pass-price"><strong>⭐ 1</strong><span>{ru ? "15 дней · разовая покупка" : "15 days · one-time purchase"}</span></div>
-    {pass.active && <small>{ru ? "Активен до" : "Active until"} {new Date(pass.status.expires_at!).toLocaleString()}</small>}
+    {pass.active && <div className="pass-active-panel"><span className="pass-active-label">✦ {ru ? "PASS АКТИВЕН" : "PASS ACTIVE"}</span>
+      <small>{ru ? "До" : "Until"} {new Date(pass.status.expires_at!).toLocaleDateString(ru ? "ru-RU" : "en-US")}</small></div>}
+    {pass.status.expires_at && <div className="pass-skin-row"><span className="pass-skin-preview" aria-hidden="true">M</span><div><strong>Moonix Aurora</strong><small>{ru ? "Открытый скин" : "Unlocked skin"}</small></div>
+      <button type="button" className="pass-equip" onClick={() => pass.equipSkin(!pass.skinEnabled)}>{pass.skinEnabled ? (ru ? "Снять" : "Unequip") : (ru ? "Надеть" : "Equip")}</button></div>}
     <button className="moon-pass-buy" type="button" disabled={busy} onClick={() => void buy()}>{busy ? (ru ? "Подожди…" : "Please wait…") : pass.active ? (ru ? "Продлить Pass" : "Extend Pass") : (ru ? "Купить Pass" : "Buy Pass")}</button>
-    {pass.active && <button type="button" disabled={busy || claimed} onClick={() => void claim()}>{claimed ? (ru ? "Получено сегодня" : "Claimed today") : (ru ? "Забрать 0.100 MOON" : "Claim 0.100 MOON")}</button>}
+    {pass.active && <button type="button" disabled={busy || claimed} onClick={() => void claim()}>{claimed ? (ru ? "✓ Награда получена" : "✓ Reward claimed") : (ru ? "Забрать 0.100 MOON" : "Claim 0.100 MOON")}</button>}
     {notice && <small role="status">{notice}</small>}
   </section>;
 }
