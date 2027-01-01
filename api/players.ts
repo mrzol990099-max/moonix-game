@@ -31,7 +31,14 @@ export default async function handler(req: Request, res: Response) {
           if (badges.ok) for (const row of await badges.json() as Array<{ telegram_id: string }>) passOwners.add(String(row.telegram_id));
         } catch { /* Keep ranking available if badges cannot be loaded. */ }
       }
-      res.status(200).json(rows.map(row => ({ name: row.username || "Player", points: Number(row.points) || 0, evolution: Math.max(1, Number(row.evolution) || 1), isUser: String(row.telegram_id) === id, passBadge: passOwners.has(String(row.telegram_id)) })));
+      const bundleOwners = new Set<string>();
+      if (passIds.length) {
+        try {
+          const bundles = await fetch(`${config.url}/rest/v1/moonix_bundles?select=telegram_id&telegram_id=in.(${passIds.join(",")})`, { headers });
+          if (bundles.ok) for (const row of await bundles.json() as Array<{ telegram_id: string }>) bundleOwners.add(String(row.telegram_id));
+        } catch { /* Ranking remains available. */ }
+      }
+      res.status(200).json(rows.map(row => ({ bundleBadge: bundleOwners.has(String(row.telegram_id)), name: row.username || "Player", points: Number(row.points) || 0, evolution: Math.max(1, Number(row.evolution) || 1), isUser: String(row.telegram_id) === id, passBadge: passOwners.has(String(row.telegram_id)) })));
       return;
     }
     if (body.action === "load") {
