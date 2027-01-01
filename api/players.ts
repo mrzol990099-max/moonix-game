@@ -38,7 +38,14 @@ export default async function handler(req: Request, res: Response) {
           if (bundles.ok) for (const row of await bundles.json() as Array<{ telegram_id: string }>) bundleOwners.add(String(row.telegram_id));
         } catch { /* Ranking remains available. */ }
       }
-      res.status(200).json(rows.map(row => ({ bundleBadge: bundleOwners.has(String(row.telegram_id)), name: row.username || "Player", points: Number(row.points) || 0, evolution: Math.max(1, Number(row.evolution) || 1), isUser: String(row.telegram_id) === id, passBadge: passOwners.has(String(row.telegram_id)) })));
+      const equipped = new Map<string, string>();
+      if (passIds.length) {
+        try {
+          const r = await fetch(`${config.url}/rest/v1/moonix_coin_equipment?select=telegram_id,equipped_coin&telegram_id=in.(${passIds.join(",")})`, { headers });
+          if (r.ok) for (const row of await r.json() as Array<{ telegram_id: string; equipped_coin: string }>) equipped.set(String(row.telegram_id), row.equipped_coin);
+        } catch { /* Default to classic when equipment is unavailable. */ }
+      }
+      res.status(200).json(rows.map(row => ({ equippedCoin: equipped.get(String(row.telegram_id)) ?? "classic", bundleBadge: bundleOwners.has(String(row.telegram_id)), name: row.username || "Player", points: Number(row.points) || 0, evolution: Math.max(1, Number(row.evolution) || 1), isUser: String(row.telegram_id) === id, passBadge: passOwners.has(String(row.telegram_id)) })));
       return;
     }
     if (body.action === "load") {
