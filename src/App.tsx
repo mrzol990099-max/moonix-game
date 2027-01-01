@@ -78,6 +78,7 @@ import "./moonix-features.css";
         name: string;
         points: number;
         isUser?: boolean;
+        passBadge?: boolean;
       };
       
       type SaveData = {
@@ -778,7 +779,7 @@ import "./moonix-features.css";
         const nextTapCost = tapCosts[tapLevel] ?? null;
         const nextEnergyCost = energyCosts[energyLevel] ?? null;
         const nextAutoClickCost = autoClickCosts[autoClickLevel] ?? null;
-        const leaderboardSource = remoteLeaderboard.length > 0
+        const leaderboardSource: LeaderboardEntry[] = remoteLeaderboard.length > 0
           ? remoteLeaderboard
           : [{ name: player.username, points, isUser: true }];
         const leaderboard = [...leaderboardSource]
@@ -873,7 +874,7 @@ import "./moonix-features.css";
         }
       
         return (
-          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}${pass.active ? " moon-pass-active" : ""}`}>
+          <main className={`moonix-app evolution-${evolution} mf-skin-${features.progress.skin}${pass.status.expires_at && pass.skinEnabled ? " moon-pass-active" : ""}`}>
             <div className="cosmic-background" />
             <div className="background-vignette" />
             <div className="background-stars" />
@@ -1253,7 +1254,7 @@ import "./moonix-features.css";
                         {entry.rank <= 3 ? ["♛", "②", "③"][entry.rank - 1] : entry.rank}
                       </span>
                       <div className="leaderboard-player">
-                        <strong>{entry.name}</strong>
+                        <strong>{entry.name} {(entry.passBadge || (entry.isUser && pass.status.expires_at)) && <span className="rank-pass-badge" title="Moonix Pass">♛ PASS</span>}</strong>
                         <small>{entry.isUser ? "YOU" : "PLAYER"}</small>
                       </div>
                       <span className="leaderboard-score">{formatMP(entry.points)} MOON</span>
