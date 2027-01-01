@@ -1,6 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const PRODUCTS = {
+  aurora_bundle: {
+    title: "MOONIX AURORA BUNDLE",
+    description: "Permanent Aurora profile frame and coin skin",
+    stars: 1,
+    days: 0,
+    crownLevel: 0,
+  },
   moon_pass: {
     title: "MOONIX PASS",
     description: "15 days of Moonix Pass benefits",
