@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import "./tads-home.css";
 
-const HOME_WIDGET_ID = 14965;
+// Existing TGB placement. Replace with a dedicated home widget ID when available.
+const HOME_WIDGET_ID = 13863;
 
 export function TadsHomeBanner({ ru }: { ru: boolean }) {
   const [visible, setVisible] = useState(false);
@@ -9,6 +10,7 @@ export function TadsHomeBanner({ ru }: { ru: boolean }) {
     let cancelled = false;
     let attempts = 0;
     let timer = 0;
+    let noFill = false;
     const init = () => {
       if (cancelled) return;
       if (!window.tads?.ads) {
@@ -18,12 +20,12 @@ export function TadsHomeBanner({ ru }: { ru: boolean }) {
       void window.tads.ads.init({
         placement: HOME_WIDGET_ID,
         type: "STATIC",
-        onAdsNotFound: () => { if (!cancelled) setVisible(false); }
+        onAdsNotFound: () => { noFill = true; if (!cancelled) setVisible(false); }
       }).then(async controller => {
-        if (cancelled) return;
-        await controller.loadAd();
-        if (cancelled) return;
+        if (cancelled || noFill) return;
         setVisible(true);
+        await controller.loadAd();
+        if (cancelled || noFill) return;
         controller.showAd();
       }).catch(() => { if (!cancelled) setVisible(false); });
     };
