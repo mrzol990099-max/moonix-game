@@ -1,5 +1,6 @@
 import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./MoonixFeatures";
 import { MoonPassCard, useMoonPass } from "./MoonPass";
+import { playTapEffect } from "./tapAudio";
 import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -16,7 +17,7 @@ import "./moonix-features.css";
         interface Window {
           tads?: {
             ads?: {
-              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
+              init: (options: { placement: number; type: "STATIC" | "FULLSCREEN_REWARDED"; onAdsNotFound?: () => void; onClickReward?: (adId: string | number) => void; onShowReward?: (adId: string | number) => void }) => Promise<{ loadAd: () => Promise<void>; showAd: () => void }>;
             };
           };
           Telegram?: {
@@ -344,10 +345,14 @@ import "./moonix-features.css";
             } else if (context) unlock();
           };
           window.addEventListener("pointerdown", unlock);
+          window.addEventListener("touchend", unlock);
+          window.addEventListener("click", unlock, true);
           window.addEventListener("keydown", unlock);
           document.addEventListener("visibilitychange", visibility);
           return () => {
             window.removeEventListener("pointerdown", unlock);
+            window.removeEventListener("touchend", unlock);
+            window.removeEventListener("click", unlock, true);
             window.removeEventListener("keydown", unlock);
             document.removeEventListener("visibilitychange", visibility);
           };
@@ -355,29 +360,14 @@ import "./moonix-features.css";
 
         const playTapSound = () => {
           if (!soundEnabled) return;
-          const context = ensureAudioContext();
-          if (context.state === "suspended") void context.resume().catch(() => undefined);
-          if (musicTimerRef.current === null) startAmbientMusic(context);
-          const master = masterGainRef.current;
-          if (!master) return;
-      
-          const now = context.currentTime;
-          [740, 1110].forEach((frequency, index) => {
-            const oscillator = context.createOscillator();
-            const volume = context.createGain();
-            oscillator.type = "sine";
-            oscillator.frequency.setValueAtTime(frequency, now);
-            oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.35, now + 0.11);
-            volume.gain.setValueAtTime(0.0001, now);
-            volume.gain.exponentialRampToValueAtTime(index === 0 ? 0.11 : 0.07, now + 0.012);
-            volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-            oscillator.connect(volume);
-            volume.connect(master);
-            oscillator.start(now);
-            oscillator.stop(now + 0.24);
-          });
+          void playTapEffect();
+          try {
+            const context = ensureAudioContext();
+            if (context.state !== "running") void context.resume().catch(() => undefined);
+            if (musicTimerRef.current === null) startAmbientMusic(context);
+          } catch { /* Tap audio remains available through the audio element. */ }
         };
-      
+
         const toggleSound = () => {
           const nextEnabled = !soundEnabled;
           setSoundEnabled(nextEnabled);
@@ -388,6 +378,7 @@ import "./moonix-features.css";
           }
       
           if (nextEnabled) {
+            void playTapEffect();
             const context = ensureAudioContext();
             const master = masterGainRef.current;
             if (master) {
@@ -416,7 +407,7 @@ import "./moonix-features.css";
         }, []);
       
         useEffect(() => {
-          if (activeTab !== "EARN" || pass.active) return;
+          if (activeTab !== "EARN") return;
      
            let cancelled = false;
            let attempts = 0;
@@ -458,10 +449,10 @@ import "./moonix-features.css";
             cancelled = true;
             window.clearInterval(timer);
           };
-        }, [activeTab, rewardedUsage.length, adRetry, pass.active]);
+        }, [activeTab, rewardedUsage.length, adRetry]);
      
          useEffect(() => {
-          if (activeTab !== "EARN" || pass.active) return;
+          if (activeTab !== "EARN") return;
     
           let cancelled = false;
           let attempts = 0;
@@ -477,7 +468,7 @@ import "./moonix-features.css";
             window.tads.ads.init({
               placement: TADS_REWARDED_WIDGET_ID,
               type: "FULLSCREEN_REWARDED",
-              onClickReward: () => {
+              onShowReward: () => {
                 if (!cancelled && rewardedUsage.length < REWARDED_LIMIT) {
                   const now = Date.now();
                   setRewardedUsage((current) => {
@@ -504,7 +495,7 @@ import "./moonix-features.css";
             rewardedControllerRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab, adRetry, rewardedUsage.length, pass.active]);
+        }, [activeTab, adRetry, rewardedUsage.length]);
     
         const watchRewardedAd = () => {
           if (!rewardedControllerRef.current) {
@@ -1208,7 +1199,7 @@ import "./moonix-features.css";
                   </div>
                 </div>
       
-                {!pass.active && <div className="tads-earn-widget" aria-label="Sponsored offer">
+                {<div className="tads-earn-widget" aria-label="Sponsored offer">
                   <div id={"tads-container-" + TADS_WIDGET_ID} />
                   <span className="tads-earn-widget__hint">{tr("Loading offer…", "Загрузка предложения…")}</span>
                 </div>}
@@ -1219,7 +1210,7 @@ import "./moonix-features.css";
                     ["TELEGRAM TASKS", "Subscribe to partner channels", "✦", "+0.500 MOON", "PARTNERS SOON", ""],
                     ["REFERRALS", "Invite friends to Moonix", "↗", "+0.250 MOON", "COMING SOON", ""],
                     ["BINANCE PARTNER", "Open the official referral page", "◈", "MP AFTER SETUP", "LINK ACTIVE · TRACKING PENDING", "https://www.binance.com/register?ref=440052362"],
-                  ].filter(([title]) => !pass.active || title !== "WATCH & EARN").map(([title, description, icon, reward, status, url]) => (
+                  ].map(([title, description, icon, reward, status, url]) => (
                     <div className="earn-task-card" key={title}>
                       <div className="earn-task-icon">{icon}</div>
                       <div className="earn-task-info">
