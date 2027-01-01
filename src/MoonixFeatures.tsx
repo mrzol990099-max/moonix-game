@@ -77,13 +77,6 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
     [ru ? "Тысяча тапов" : "Thousand taps", p.total >= 1000],
     [ru ? "Эволюция IV" : "Evolution IV", evolution >= 4],
   ] as const;
-  const skins = [
-    ["classic", ru ? "Классика" : "Classic", 0],
-    ["ice", ru ? "Лёд" : "Ice", 50],
-    ["sunset", ru ? "Закат" : "Sunset", 250],
-    ["violet", ru ? "Неон" : "Neon", 1000],
-    ["solar", ru ? "Солнце" : "Solar", 5000],
-  ] as const;
   async function shareCard() {
     const canvas = document.createElement("canvas");
     canvas.width = 720; canvas.height = 960;
@@ -143,8 +136,6 @@ export function MoonixFeatures({ features, evolution, name, points, rank, reward
           setProgress(old => ({ ...old, achievementClaims: [...(old.achievementClaims || []), key] })); reward(amount);
         }}>{claimed ? (ru ? "Получено" : "Claimed") : (ru ? "Забрать" : "Claim")}</button></div>;
     })}
-    <h3>{ru ? "Коллекция эффектов" : "Skin collection"}</h3>
-    {skins.map(([key, title, goal]) => <div className="mf-row earn-task-card" key={key}><strong>{title}</strong><button className="earn-task-button earn-task-link" disabled={p.total < goal || p.skin === key} onClick={() => setProgress(old => ({ ...old, skin: key }))}>{p.skin === key ? (ru ? "Выбрано" : "Equipped") : p.total < goal ? goal + " taps" : (ru ? "Выбрать" : "Equip")}</button></div>)}
     <button className="earn-task-button earn-task-link mf-share" onClick={() => void shareCard()}>{ru ? "Поделиться карточкой игрока" : "Share player card"}</button>
     <div className="mf-daily-section">
       <div className="mf-daily-heading"><div><span className="section-label">{ru ? "КАЖДЫЙ ДЕНЬ" : "DAILY RESET"}</span>
