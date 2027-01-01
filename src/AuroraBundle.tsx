@@ -48,7 +48,7 @@ export function AuroraBundleCard({ bundle, ru }: { bundle: ReturnType<typeof use
       });
     } catch (error) {
       setBusy(false);
-      setNotice(error instanceof Error && error.message === "setup" ? (ru ? "Набор ещё не настроен в базе." : "Bundle database setup is pending.") : (ru ? "Не удалось открыть оплату." : "Could not open payment."));
+      setNotice(error instanceof Error && error.message === "setup" ? (ru ? "Владельцу игры нужно выполнить moonix-bundle.sql в Supabase." : "The owner must run moonix-bundle.sql in Supabase.") : (ru ? "Не удалось открыть оплату." : "Could not open payment."));
     }
   }
   return <section className="moon-pass-card bundle-card">
