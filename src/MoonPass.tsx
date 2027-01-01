@@ -60,7 +60,7 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
       <div><span className="moon-pass-kicker">MOONIX PREMIUM</span><h2>Moonix Pass</h2></div></div>
     <p className="moon-pass-description">{ru ? "Открой премиум-преимущества на 15 дней." : "Unlock premium benefits for 15 days."}</p>
     <div className="moon-pass-benefits">{benefits.map(item => <span key={item}><i>✦</i>{item}</span>)}</div>
-    <div className="moon-pass-price"><strong>⭐ 99</strong><span>{ru ? "15 дней · разовая покупка" : "15 days · one-time purchase"}</span></div>
+    <div className="moon-pass-price"><strong>⭐ 1</strong><span>{ru ? "15 дней · разовая покупка" : "15 days · one-time purchase"}</span></div>
     {pass.active && <small>{ru ? "Активен до" : "Active until"} {new Date(pass.status.expires_at!).toLocaleString()}</small>}
     <button className="moon-pass-buy" type="button" disabled={busy} onClick={() => void buy()}>{busy ? (ru ? "Подожди…" : "Please wait…") : pass.active ? (ru ? "Продлить Pass" : "Extend Pass") : (ru ? "Купить Pass" : "Buy Pass")}</button>
     {pass.active && <button type="button" disabled={busy || claimed} onClick={() => void claim()}>{claimed ? (ru ? "Получено сегодня" : "Claimed today") : (ru ? "Забрать 0.100 MOON" : "Claim 0.100 MOON")}</button>}
