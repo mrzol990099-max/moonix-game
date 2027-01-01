@@ -1,6 +1,7 @@
 import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./MoonixFeatures";
 import { MoonPassCard, useMoonPass } from "./MoonPass";
 import { playTapEffect } from "./tapAudio";
+import { TadsHomeBanner } from "./TadsHomeBanner";
 import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -244,6 +245,7 @@ import "./moonix-features.css";
         const masterGainRef = useRef<GainNode | null>(null);
         const musicTimerRef = useRef<number | null>(null);
       const rewardedControllerRef = useRef<{ showAd: () => void } | null>(null);
+        const rewardChoiceRef = useRef<"moon" | "energy" | null>(null);
       const [rewardedReady, setRewardedReady] = useState(false);
       const [adRetry, setAdRetry] = useState(0);
       const [rewardedUsage, setRewardedUsage] = useState<number[]>(() => {
@@ -452,7 +454,7 @@ import "./moonix-features.css";
         }, [activeTab, rewardedUsage.length, adRetry]);
      
          useEffect(() => {
-          if (activeTab !== "EARN") return;
+          if (activeTab !== "EARN" && activeTab !== "HOME") return;
     
           let cancelled = false;
           let attempts = 0;
@@ -469,15 +471,22 @@ import "./moonix-features.css";
               placement: TADS_REWARDED_WIDGET_ID,
               type: "FULLSCREEN_REWARDED",
               onShowReward: () => {
-                if (!cancelled && rewardedUsage.length < REWARDED_LIMIT) {
+                const choice = rewardChoiceRef.current;
+                rewardChoiceRef.current = null;
+                if (choice && !cancelled && rewardedUsage.length < REWARDED_LIMIT) {
                   const now = Date.now();
                   setRewardedUsage((current) => {
                     const recent = [...current, now].filter((time) => now - time < REWARDED_WINDOW_MS);
                     localStorage.setItem(REWARDED_USAGE_KEY, JSON.stringify(recent));
                     return recent;
                   });
-                  setPoints((current) => current + REWARDED_REWARD);
-                  setNotice("+0.250 MOON REWARD RECEIVED");
+                  if (choice === "energy") {
+                    setEnergy(maxEnergy);
+                    setNotice(tr("ENERGY RESTORED", "ЭНЕРГИЯ ВОССТАНОВЛЕНА"));
+                  } else {
+                    setPoints((current) => current + REWARDED_REWARD);
+                    setNotice("+0.250 MOON");
+                  }
                 }
               },
               onAdsNotFound: () => { setRewardedReady(false); window.setTimeout(() => setAdRetry((value) => value + 1), 3000); },
@@ -491,18 +500,20 @@ import "./moonix-features.css";
           }, 250);
     
           return () => {
+            cancelled = true;
             window.clearInterval(timer);
             rewardedControllerRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab, adRetry, rewardedUsage.length]);
+        }, [activeTab, adRetry, rewardedUsage.length, maxEnergy]);
     
-        const watchRewardedAd = () => {
+        const watchRewardedAd = (choice: "moon" | "energy") => {
           if (!rewardedControllerRef.current) {
             setNotice("AD NOT READY YET");
             return;
           }
     
+          rewardChoiceRef.current = choice;
           rewardedControllerRef.current.showAd();
         };
     
@@ -1043,7 +1054,12 @@ import "./moonix-features.css";
                     <span>{tr("ENERGY CORE LVL", "ЯДРО ЭНЕРГИИ")} {energyLevel}</span>
                     <span>{tr("+1 / 5 SEC", "+1 / 5 СЕК")}</span>
                   </div>
+                  <button className="energy-ad-button" type="button" disabled={!rewardedReady || rewardedRemaining <= 0 || energy >= maxEnergy}
+                    onClick={() => watchRewardedAd("energy")}>
+                    {tr("Watch ad to refill energy", "Видео за полную энергию")} · {rewardedRemaining}/{REWARDED_LIMIT}
+                  </button>
                 </section>
+                <TadsHomeBanner ru={language === "RU"} />
               </>
             )}
       
@@ -1225,7 +1241,7 @@ import "./moonix-features.css";
                         <button
                           type="button"
                           className="earn-task-button earn-task-link"
-                          onClick={watchRewardedAd}
+                          onClick={() => watchRewardedAd("moon")}
                           disabled={!rewardedReady || rewardedRemaining <= 0}
                         >
                           {rewardedReady ? `${tr("WATCH", "СМОТРЕТЬ")} ${rewardedRemaining}/5` : tr("LOADING", "ЗАГРУЗКА")}
