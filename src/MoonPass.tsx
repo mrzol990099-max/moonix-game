@@ -70,7 +70,7 @@ export function MoonPassCard({ pass, ru, setBalance }: { pass: ReturnType<typeof
     } catch { setNotice(ru ? "Не удалось получить награду" : "Could not claim reward"); }
     setBusy(false);
   }
-  const benefits = ru ? ["Бонус к каждому тапу", "Ежедневная награда", "Особая монета", "Без рекламы", "Доп. награда сезона"] : ["Tap bonus", "Daily reward", "Exclusive coin", "No ads", "Extra season reward"];
+  const benefits = ru ? ["Бонус к каждому тапу", "Ежедневная награда", "Особая монета", "Золотой ник", "Доп. награда сезона"] : ["Tap bonus", "Daily reward", "Exclusive coin", "Gold player name", "Extra season reward"];
   return <section className={`moon-pass-card${pass.active ? " is-active" : ""}${celebrate ? " pass-celebrate" : ""}`}>
     <div className="moon-pass-top"><div className="moon-pass-emblem" aria-hidden="true">♛</div>
       <div><span className="moon-pass-kicker">MOONIX PREMIUM</span><h2>Moonix Pass</h2></div></div>
