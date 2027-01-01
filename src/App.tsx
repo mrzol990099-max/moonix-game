@@ -79,6 +79,7 @@ import "./moonix-features.css";
         points: number;
         isUser?: boolean;
         passBadge?: boolean;
+        evolution?: number;
       };
       
       type SaveData = {
@@ -943,17 +944,17 @@ import "./moonix-features.css";
                   <div className="coin-orbit orbit-two" />
       
                   <button
-                    className={`coin coin-level-${evolution}`}
+                    className={`coin coin-level-${evolution}${pass.status.expires_at && pass.skinEnabled ? " coin-aurora" : ""}`}
                     onClick={tap}
                     aria-label="Tap Moonix coin"
                   >
                     {true ? (
-                      <img
-                        className="coin-art"
-                        src={`/images/coin-${Math.min(evolution, 12)}.png`}
-                        alt={`Moonix coin evolution ${evolution}`}
-                        draggable={false}
-                      />
+                      <>
+                        <img className="coin-art" src={`/images/coin-${Math.min(evolution, 12)}.png`}
+                          alt={`Moonix coin evolution ${evolution}`} draggable={false} />
+                        {pass.status.expires_at && pass.skinEnabled && <span className="aurora-shimmer" aria-hidden="true"
+                          style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
+                      </>
                     ) : (
                       <div className="coin-edge">
                         <div className="coin-face">
@@ -1255,7 +1256,7 @@ import "./moonix-features.css";
                       </span>
                       <div className="leaderboard-player">
                         <strong>{entry.name} {(entry.passBadge || (entry.isUser && pass.status.expires_at)) && <span className="rank-pass-badge" title="Moonix Pass">♛ PASS</span>}</strong>
-                        <small>{entry.isUser ? "YOU" : "PLAYER"}</small>
+                        <small>{entry.isUser ? "YOU" : "PLAYER"} · {language === "RU" ? "Монета" : "Coin"} Lv. {entry.isUser ? evolution : (entry.evolution ?? 1)}</small>
                       </div>
                       <span className="leaderboard-score">{formatMP(entry.points)} MOON</span>
                     </div>
