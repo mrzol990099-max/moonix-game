@@ -1,5 +1,6 @@
 import { useMoonixFeatures, MoonixFeatures, WeeklyRank, SeasonPage } from "./MoonixFeatures";
 import { MoonPassCard, useMoonPass } from "./MoonPass";
+import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
       import "./App.css";
@@ -79,6 +80,7 @@ import "./moonix-features.css";
         points: number;
         isUser?: boolean;
         passBadge?: boolean;
+        bundleBadge?: boolean;
         evolution?: number;
       };
       
@@ -201,6 +203,8 @@ import "./moonix-features.css";
       
       function App() {
         const pass = useMoonPass();
+        const bundle = useAuroraBundle();
+        const [sparkBurst, setSparkBurst] = useState(0);
         const [isLoading, setIsLoading] = useState(true);
         const [loadingProgress, setLoadingProgress] = useState(0);
       
@@ -215,7 +219,7 @@ import "./moonix-features.css";
         const [evolution, setEvolution] = useState(saved.evolution);
       
         const [activeTab, setActiveTab] = useState("HOME");
-     const [language] = useState<"EN" | "RU">("EN");
+     const [language, setLanguage] = useState<"EN" | "RU">(() => localStorage.getItem("moonix-language") === "RU" ? "RU" : "EN");
      const tr = (en: string, ru: string) => (language === "RU" ? ru : en);
         const [notice, setNotice] = useState("");
         const [soundEnabled, setSoundEnabled] = useState(() => {
@@ -885,11 +889,12 @@ import "./moonix-features.css";
                 <div className="brand-logo">M</div>
                 <div>
                   <h1>MOONIX</h1>
-                  <p>THE MOON IS YOURS</p>
+                  <p>{tr("THE MOON IS YOURS", "ЛУНА ТВОЯ")}</p>
                 </div>
               </div>
       
               <div className="header-actions">
+                <button type="button" className="language-toggle" onClick={() => { const next = language === "EN" ? "RU" : "EN"; setLanguage(next); localStorage.setItem("moonix-language", next); }} aria-label={language === "EN" ? "Switch to Russian" : "Switch to English"}>{language === "EN" ? "RU" : "EN"}</button>
                 <button
                   type="button"
                   className={`sound-toggle ${soundEnabled ? "is-on" : ""}`}
@@ -902,7 +907,7 @@ import "./moonix-features.css";
                   <span className="sound-toggle-label">{soundEnabled ? "SOUND ON" : "SOUND OFF"}</span>
                 </button>
                 <div className="level-badge">
-                  <span>LEVEL</span>
+                  <span>{tr("LEVEL", "УРОВЕНЬ")}</span>
                   <strong>{String(evolution).padStart(2, "0")}</strong>
                 </div>
               </div>
@@ -912,7 +917,7 @@ import "./moonix-features.css";
               <div className="user-avatar">M</div>
               <div className="user-info">
                 <strong>{player.username}</strong>
-                <span>{evolutions[evolution - 1].name} collector</span>
+                <span>{evolutions[evolution - 1].name} {tr("collector", "коллекционер")}</span>
               </div>
               <div className="online-dot" />
             </div>
@@ -944,16 +949,19 @@ import "./moonix-features.css";
                   <div className="coin-orbit orbit-two" />
       
                   <button
-                    className={`coin coin-level-${evolution}${pass.status.expires_at && pass.skinEnabled ? " coin-aurora" : ""}`}
-                    onClick={tap}
+                    className={`coin coin-level-${evolution}${pass.status.expires_at && pass.skinEnabled || bundle.equipped ? " coin-aurora" : ""}${bundle.equipped ? " coin-nebula" : ""}`}
+                    onClick={(event) => { if (pass.active) setSparkBurst(n => n + 1); tap(event); }}
                     aria-label="Tap Moonix coin"
                   >
                     {true ? (
                       <>
                         <img className="coin-art" src={`/images/coin-${Math.min(evolution, 12)}.png`}
                           alt={`Moonix coin evolution ${evolution}`} draggable={false} />
-                        {pass.status.expires_at && pass.skinEnabled && <span className="aurora-glow" aria-hidden="true"
-                          style={{ filter: `blur(14px) hue-rotate(${Math.max(0, evolution - 1) * 14}deg)` }} />}
+                        {(pass.status.expires_at && pass.skinEnabled || bundle.equipped) && <span className="aurora-ink" aria-hidden="true"
+                          style={{ maskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)`, WebkitMaskImage: `url(/images/coin-${Math.min(evolution, 12)}.png)` }} />}
+                        {pass.active && sparkBurst > 0 && <span key={sparkBurst} className="pass-sparks" aria-hidden="true">
+                          {Array.from({ length: 8 }, (_, i) => <span key={i} style={{ transform: `rotate(${i * 45 + (sparkBurst % 3) * 8}deg)` }}><i /></span>)}
+                        </span>}
                       </>
                     ) : (
                       <div className="coin-edge">
@@ -997,7 +1005,7 @@ import "./moonix-features.css";
                   <div className="energy-top">
                     <div className="energy-title">
                       <span className="energy-icon">ϟ</span>
-                      <span>ENERGY</span>
+                      <span>{tr("ENERGY", "ЭНЕРГИЯ")}</span>
                     </div>
                     <strong>{energy} / {maxEnergy}</strong>
                   </div>
@@ -1011,7 +1019,7 @@ import "./moonix-features.css";
       
                   <div className="energy-bottom">
                     <span>ENERGY CORE LVL {energyLevel}</span>
-                    <span>+1 / 5 SEC</span>
+                    <span>{tr("+1 / 5 SEC", "+1 / 5 СЕК")}</span>
                   </div>
                 </section>
               </>
@@ -1108,7 +1116,7 @@ import "./moonix-features.css";
       
                 <div className="evolution-list">
                   <span className="section-label">{tr("EVOLUTION COLLECTION", "КОЛЛЕКЦИЯ ЭВОЛЮЦИЙ")}</span>
-                  <h2>15 COIN FORMS</h2>
+                  <h2>{tr("15 COIN FORMS", "15 ФОРМ МОНЕТЫ")}</h2>
       
                   {evolutions.map((item, index) => (
                     <div
@@ -1142,8 +1150,8 @@ import "./moonix-features.css";
                   </div>
                   <div>
                     <span className="earn-summary-label">{tr("REWARD HUB", "ЦЕНТР НАГРАД")}</span>
-                    <strong>MORE MOON. MORE EVOLUTIONS.</strong>
-                    <p>Complete partner tasks and turn your time into Moonix Points.</p>
+                    <strong>{tr("MORE MOON. MORE EVOLUTIONS.", "БОЛЬШЕ MOON. БОЛЬШЕ ЭВОЛЮЦИЙ.")}</strong>
+                    <p>{tr("Complete partner tasks and turn your time into Moonix Points.", "Выполняй задания партнёров и получай очки Moonix.")}</p>
                   </div>
                 </div>
       
@@ -1156,8 +1164,8 @@ import "./moonix-features.css";
                     <div className="referral-reward">+0.250 MOON</div>
                     <div className="referral-reward">+0.500 MOON</div>
                   </div>
-                  <p>Invite a friend and both explorers receive a Moonix reward.</p>
-                  <p>Invite a friend for +0.500 MOON each. Reach 3 referrals for +1.000 MOON, then 5 for +2.500 MOON.</p>
+                  <p>{tr("Invite a friend and both explorers receive a Moonix reward.", "Пригласи друга, и вы оба получите награду Moonix.")}</p>
+                  <p>{tr("Invite a friend for +0.500 MOON each. Reach 3 referrals for +1.000 MOON, then 5 for +2.500 MOON.", "За друга — +0.500 MOON. За 3 приглашённых — +1.000 MOON, за 5 — +2.500 MOON.")}</p>
                   <div className="referral-link-box">{referralLink}</div>
                   <div className="referral-actions">
                     <button type="button" className="referral-action-button" onClick={copyReferralLink}>
@@ -1171,7 +1179,7 @@ import "./moonix-features.css";
       
                 {!pass.active && <div className="tads-earn-widget" aria-label="Sponsored offer">
                   <div id={"tads-container-" + TADS_WIDGET_ID} />
-                  <span className="tads-earn-widget__hint">Loading offer…</span>
+                  <span className="tads-earn-widget__hint">{tr("Loading offer…", "Загрузка предложения…")}</span>
                 </div>}
       
                 <div className="earn-task-list">
@@ -1185,11 +1193,11 @@ import "./moonix-features.css";
                       <div className="earn-task-icon">{icon}</div>
                       <div className="earn-task-info">
                         <div className="earn-task-title-row">
-                          <strong>{title}</strong>
+                          <strong>{tr(title, ({ "WATCH & EARN": "СМОТРИ И ЗАРАБАТЫВАЙ", "TELEGRAM TASKS": "ЗАДАНИЯ TELEGRAM", "REFERRALS": "ПРИГЛАШЕНИЯ", "BINANCE PARTNER": "ПАРТНЁР BINANCE" } as Record<string, string>)[title] || title)}</strong>
                           <span>{reward}</span>
                         </div>
-                        <p>{description}</p>
-                        <small>{status}</small>
+                        <p>{tr(description, ({ "Watch a rewarded video": "Посмотри видео за награду", "Subscribe to partner channels": "Подпишись на каналы партнёров", "Invite friends to Moonix": "Пригласи друзей в Moonix", "Open the official referral page": "Открой официальную страницу по ссылке" } as Record<string, string>)[description] || description)}</p>
+                        <small>{tr(status, ({ "5 REWARDS / HOUR": "5 НАГРАД / ЧАС", "PARTNERS SOON": "СКОРО", "COMING SOON": "СКОРО", "LINK ACTIVE · TRACKING PENDING": "ССЫЛКА ДОСТУПНА" } as Record<string, string>)[status] || status)}</small>
                       </div>
                       {title === "WATCH & EARN" ? (
                         <button
@@ -1225,7 +1233,7 @@ import "./moonix-features.css";
               </section>
             )}
       
-            {activeTab === "PASS" && <><MoonPassCard pass={pass} ru={language === "RU"} setBalance={setPoints} /><SeasonPage premium={pass.active} features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /></>}
+            {activeTab === "PASS" && <><MoonPassCard pass={pass} ru={language === "RU"} setBalance={setPoints} /><AuroraBundleCard bundle={bundle} ru={language === "RU"} /><SeasonPage premium={pass.active} features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /></>}
 
             {activeTab === "RANK" && (
               <section className="upgrade-section rank-section tab-enter tab-panel-rank">
@@ -1240,7 +1248,7 @@ import "./moonix-features.css";
                     <strong>#{userRank}</strong>
                   </div>
                   <div className="rank-summary-points">
-                    <span>BALANCE</span>
+                    <span>{tr("BALANCE", "БАЛАНС")}</span>
                     <strong>{formatMP(points)} MOON</strong>
                   </div>
                 </div>
@@ -1248,22 +1256,22 @@ import "./moonix-features.css";
                 <div className="leaderboard-list">
                   {leaderboard.map((entry) => (
                     <div
-                      className={`leaderboard-row ${entry.isUser ? "leaderboard-row-user" : ""}`}
+                      className={`leaderboard-row ${entry.isUser ? "leaderboard-row-user" : ""}${entry.bundleBadge || (entry.isUser && bundle.owned) ? " bundle-frame" : ""}`}
                       key={entry.name}
                     >
                       <span className={`leaderboard-place place-${entry.rank}`}>
                         {entry.rank <= 3 ? ["♛", "②", "③"][entry.rank - 1] : entry.rank}
                       </span>
                       <div className="leaderboard-player">
-                        <strong>{entry.name} {(entry.passBadge || (entry.isUser && pass.status.expires_at)) && <span className="rank-pass-badge" title="Moonix Pass">♛ PASS</span>}</strong>
-                        <small>{entry.isUser ? "YOU" : "PLAYER"} · {language === "RU" ? "Монета" : "Coin"} Lv. {entry.isUser ? evolution : (entry.evolution ?? 1)}</small>
+                        <strong><span className={entry.passBadge || (entry.isUser && pass.status.expires_at) ? "pass-gold-name" : undefined}>{entry.name}</span> {(entry.bundleBadge || (entry.isUser && bundle.owned)) && <span className="bundle-rank-mark">✧</span>} {(entry.passBadge || (entry.isUser && pass.status.expires_at)) && <span className="rank-pass-badge" title="Moonix Pass">♛ PASS</span>}</strong>
+                        <small>{entry.isUser ? tr("YOU", "ТЫ") : tr("PLAYER", "ИГРОК")} · {language === "RU" ? "Монета" : "Coin"} Lv. {entry.isUser ? evolution : (entry.evolution ?? 1)}</small>
                       </div>
                       <span className="leaderboard-score">{formatMP(entry.points)} MOON</span>
                     </div>
                   ))}
                 </div>
       
-                <p className="rank-note">Ranking updates automatically with your Moonix Points.</p>
+                <p className="rank-note">{tr("Ranking updates automatically with your Moonix Points.", "Рейтинг обновляется автоматически по очкам Moonix.")}</p>
               </section>
             )}
       
