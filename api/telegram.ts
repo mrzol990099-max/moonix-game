@@ -283,7 +283,7 @@ export default async function handler(
 
   try {
     const supabaseResponse = await fetch(
-      `${supabase.url}/rest/v1/rpc/${decoded.product === "moon_pass" ? "process_moonix_pass_payment" : "process_moonix_star_payment"}`,
+      `${supabase.url}/rest/v1/rpc/${decoded.product === "aurora_bundle" ? "process_moonix_bundle_payment" : decoded.product === "moon_pass" ? "process_moonix_pass_payment" : "process_moonix_star_payment"}`,
       {
         method: "POST",
         headers: {
@@ -291,7 +291,7 @@ export default async function handler(
           Authorization: `Bearer ${supabase.serviceKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(decoded.product === "moon_pass" ? {
+        body: JSON.stringify(decoded.product === "moon_pass" || decoded.product === "aurora_bundle" ? {
           p_telegram_id: decoded.telegramId,
           p_telegram_payment_charge_id: payment.telegram_payment_charge_id,
         } : {
