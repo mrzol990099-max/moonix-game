@@ -127,6 +127,9 @@ export default async function handler(
   const command = messageText.split(/\s+/)[0].split("@")[0];
 
   const appUrl = process.env.MOONIX_APP_URL || "https://moonix-game.vercel.app";
+  const launchUrl = new URL(appUrl);
+  const invite = command === "/start" ? messageText.split(/\s+/)[1]?.match(/^ref_(\d{1,20})$/)?.[1] : undefined;
+  if (invite) launchUrl.searchParams.set("ref", invite);
   if (command === "/start") {
     const webhookUrl = new URL("/api/telegram", appUrl);
     if (webhookUrl.protocol === "https:") {
@@ -206,15 +209,15 @@ export default async function handler(
       }
     }
     if (action === "referrals") {
-      const username = process.env.BOT_USERNAME || "moonix_game_bot";
+      const username = process.env.BOT_USERNAME || "moonix_universe_bot";
       text = `${ru ? "👥 РЕФЕРАЛЫ MOONIX" : "👥 MOONIX REFERRALS"}\n\nhttps://t.me/${username}?start=ref_${id}`;
     }
     const messageId = callback?.message?.message_id;
     let sent = false;
     if (messageId) {
-      sent = await telegramApi(botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text, reply_markup: menu(appUrl, lang) });
+      sent = await telegramApi(botToken, "editMessageText", { chat_id: chatId, message_id: messageId, text, reply_markup: menu(launchUrl.href, lang) });
     }
-    if (!sent) sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(appUrl, lang) });
+    if (!sent) sent = await telegramApi(botToken, "sendMessage", { chat_id: chatId, text, reply_markup: menu(launchUrl.href, lang) });
     send(response, sent ? 200 : 502, { ok: sent });
     return;
   }
