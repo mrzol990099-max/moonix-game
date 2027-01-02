@@ -28,3 +28,9 @@
 
 .video-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; color: #cbbbe3; font-size: 12px; }
 .video-status button { border: 1px solid #9974d966; border-radius: 9px; padding: 6px 10px; color: #eee4ff; background: #6843a344; }
+.tads-diagnostics { margin: 12px 0; padding: 12px; border: 1px solid #9974d944; border-radius: 14px; color: #cbbbe3; font-size: 13px; overflow-wrap: anywhere; }
+.tads-diagnostics summary { cursor: pointer; color: #eee4ff; }
+.tads-diagnostics p { margin: 8px 0; }
+.tads-diagnostics-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tads-diagnostics button { border: 1px solid #9974d966; border-radius: 9px; padding: 8px 10px; color: #eee4ff; background: #6843a344; }
+.tads-diagnostics button:disabled { opacity: .5; }
