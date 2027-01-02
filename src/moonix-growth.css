@@ -1,0 +1,37 @@
+.growth-card, .growth-sponsor {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid #9473c759;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top left, #69459a38, transparent 65%), #191529;
+  color: #eae0fa;
+}
+.growth-card h3 { margin: 6px 0; color: #f5edff; font-size: 20px; }
+.growth-card p, .growth-card small, .growth-sponsor small { color: #c5b6d8; }
+.growth-card p { line-height: 1.45; }
+.growth-season { background: radial-gradient(ellipse at top right, #6e4cb452, transparent 70%), #191529; }
+.growth-track { height: 9px; overflow: hidden; border-radius: 10px; background: #39294d; margin: 12px 0 6px; }
+.growth-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7950d8, #d39aff); }
+.growth-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #8768ad36; }
+.growth-card button, .growth-sponsor a {
+  border: 1px solid #9b77d366; border-radius: 11px; color: #f2e8ff;
+  background: #56378866; padding: 9px 12px; font-weight: 650;
+}
+.growth-card button:disabled { opacity: .5; }
+.growth-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.growth-sponsor small { display: block; margin-bottom: 8px; font-size: 10px; letter-spacing: .1em; }
+.growth-sponsor a { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.growth-sponsor img { width: 46px; height: 46px; object-fit: cover; border-radius: 9px; }
+.growth-sponsor a span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.growth-sponsor em { display: block; font-size: 12px; font-weight: 400; font-style: normal; color: #c5b6d8; }
+.growth-admin-toggle { width: 100%; text-align: left; }
+.growth-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.growth-metrics div { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: #39294d88; }
+.growth-metrics strong { font-size: 20px; }
+.growth-chart { display: flex; align-items: end; justify-content: space-around; gap: 4px; margin: 14px 0; }
+.growth-chart div { display: grid; justify-items: center; gap: 4px; flex: 1; }
+.growth-chart i { width: 70%; border-radius: 5px 5px 0 0; background: #9469df; }
+.growth-chart small { font-size: 9px; }
+.growth-admin form { display: grid; gap: 9px; margin-top: 14px; }
+.growth-admin form > input, .growth-admin input[type="datetime-local"] { width: 100%; min-width: 0; padding: 9px; color: #f3eaff; background: #211831; border: 1px solid #8060ae77; border-radius: 9px; }
+.growth-admin form label { display: grid; gap: 4px; font-size: 12px; }
