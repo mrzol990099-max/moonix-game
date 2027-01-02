@@ -5,6 +5,8 @@ import { TadsHomeBanner } from "./TadsHomeBanner";
 import { SponsorHub, useSponsorChest } from "./SponsorHub";
 import { AdsGramReward } from "./AdsGramReward";
 import { TadsTest, type LiveAdResult } from "./TadsTest";
+import { GrowthAdmin, GrowthReferral, GrowthSeason, GrowthSponsors } from "./MoonixGrowth";
+import { ackGrowthReceipts, useMoonixGrowth } from "./useMoonixGrowth";
 import { AuroraBundleCard, useAuroraBundle } from "./AuroraBundle";
 import "./moonix-features.css";
       import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -241,6 +243,7 @@ import "./moonix-features.css";
         const [remoteLeaderboard, setRemoteLeaderboard] = useState<LeaderboardEntry[]>([]);
         const [referralCopied, setReferralCopied] = useState(false);
         const [player] = useState<TelegramIdentity>(() => getTelegramIdentity());
+        const growth = useMoonixGrowth(player.id, remoteReady);
         const chest = useSponsorChest(player.id);
         const features = useMoonixFeatures(player.id);
         const coinAreaRef = useRef<HTMLElement | null>(null);
@@ -481,6 +484,7 @@ import "./moonix-features.css";
               type: "FULLSCREEN_REWARDED",
               onShowReward: () => {
                 if (cancelled) return;
+                if (rewardChoiceRef.current) growth.event("ad_view", crypto.randomUUID());
                 setVideoState("ready");
                 setRewardedReady(true);
                 if (videoTimerRef.current !== null) window.clearTimeout(videoTimerRef.current);
@@ -536,7 +540,7 @@ import "./moonix-features.css";
             rewardChoiceRef.current = null;
             setRewardedReady(false);
           };
-        }, [activeTab, adRetry, rewardedUsage.length, maxEnergy, chest.open]);
+        }, [activeTab, adRetry, rewardedUsage.length, maxEnergy, chest.open, growth.event]);
 
         const watchRewardedAd = (choice: "moon" | "energy" | "chest") => {
           const controller = rewardedControllerRef.current;
@@ -707,6 +711,7 @@ import "./moonix-features.css";
             try {
               const initData = window.Telegram?.WebApp?.initData;
               if (!initData) return;
+              const savedBefore = Date.now();
               const response = await fetch("/api/players", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "save", initData, player: {
@@ -716,6 +721,7 @@ import "./moonix-features.css";
                 } })
               });
               if (!response.ok) console.warn("Cloud save failed", response.status);
+              else void ackGrowthReceipts(player.id, savedBefore);
             } catch {
               // LocalStorage remains the offline fallback.
             }
@@ -812,6 +818,7 @@ import "./moonix-features.css";
             setFloatingGains((current) => [...current, gain]);
           }
           playTapSound();
+          growth.tap();
           const bonus = features.tapFeature();
           setPoints((current) => current + tapPower + bonus);
           setEnergy((current) => current - 1);
@@ -1140,6 +1147,7 @@ import "./moonix-features.css";
                   </button>
                 </section>
                 <TadsHomeBanner ru={language === "RU"} />
+                <GrowthSponsors growth={growth} slot="home" ru={language === "RU"} />
               </>
             )}
       
@@ -1265,6 +1273,8 @@ import "./moonix-features.css";
                 {videoStatus}
                 <TadsTest ru={language === "RU"} productionState={videoState} lastResult={lastVideoResult}
                   liveReady={rewardedReady && rewardedRemaining > 0} onLive={() => watchRewardedAd("moon")} onRetry={retryAds} />
+                <GrowthSponsors growth={growth} slot="earn" ru={language === "RU"} />
+                <GrowthAdmin growth={growth} ru={language === "RU"} />
                 <SponsorHub chest={chest} ru={language === "RU"} adReady={rewardedReady && rewardedRemaining > 0}
                   onChest={() => watchRewardedAd("chest")} />
                 <AdsGramReward playerId={player.id} ru={language === "RU"} reward={amount => setPoints(current => current + amount)} />
@@ -1279,27 +1289,9 @@ import "./moonix-features.css";
                   </div>
                 </div>
       
-                <div className="referral-panel">
-                  <div className="referral-panel-top">
-                    <div>
-                      <span className="earn-summary-label">{tr("INVITE & EARN", "ПРИГЛАСИ И ЗАРАБОТАЙ")}</span>
-                      <strong>{tr("BUILD THE MOONIX CREW", "СОБЕРИ КОМАНДУ MOONIX")}</strong>
-                    </div>
-                    <div className="referral-reward">+0.250 MOON</div>
-                    <div className="referral-reward">+0.500 MOON</div>
-                  </div>
-                  <p>{tr("Invite a friend and both explorers receive a Moonix reward.", "Пригласи друга, и вы оба получите награду Moonix.")}</p>
-                  <p>{tr("Invite a friend for +0.500 MOON each. Reach 3 referrals for +1.000 MOON, then 5 for +2.500 MOON.", "За друга — +0.500 MOON. За 3 приглашённых — +1.000 MOON, за 5 — +2.500 MOON.")}</p>
-                  <div className="referral-link-box">{referralLink}</div>
-                  <div className="referral-actions">
-                    <button type="button" className="referral-action-button" onClick={copyReferralLink}>
-                      {referralCopied ? tr("COPIED", "СКОПИРОВАНО") : tr("COPY LINK", "КОПИРОВАТЬ")}
-                    </button>
-                    <button type="button" className="referral-action-button referral-action-primary" onClick={shareReferralLink}>
-                      {tr("INVITE FRIENDS", "ПРИГЛАСИТЬ ДРУЗЕЙ")}
-                    </button>
-                  </div>
-                </div>
+                <GrowthReferral growth={growth} ru={language === "RU"} reward={amount => setPoints(p => p + amount)}
+                  link={referralLink} copy={() => void copyReferralLink()} share={shareReferralLink} />
+                {referralCopied && <small role="status">{tr("Link copied", "Ссылка скопирована")}</small>}
       
                 {<div className="tads-earn-widget" aria-label="Sponsored offer">
                   <div id={"tads-container-" + TADS_WIDGET_ID} />
@@ -1357,7 +1349,7 @@ import "./moonix-features.css";
               </section>
             )}
       
-            {activeTab === "PASS" && <><MoonPassCard pass={pass} ru={language === "RU"} setBalance={setPoints} /><AuroraBundleCard bundle={bundle} ru={language === "RU"} /><SeasonPage premium={pass.active} features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /></>}
+            {activeTab === "PASS" && <><MoonPassCard pass={pass} ru={language === "RU"} setBalance={setPoints} /><AuroraBundleCard bundle={bundle} ru={language === "RU"} /><GrowthSeason growth={growth} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /><SeasonPage premium={pass.active} features={features} ru={language === "RU"} reward={amount => setPoints(p => p + amount)} /></>}
 
             {activeTab === "RANK" && (
               <section className="upgrade-section rank-section tab-enter tab-panel-rank">
